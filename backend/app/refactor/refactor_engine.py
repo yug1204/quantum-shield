@@ -244,7 +244,8 @@ def _transform_line(line: str, rule_id: str, algorithm: str, file_path: str = ""
             return updated, old_alg, new_alg, f"Automated replacement: {old_alg} -> {new_alg}"
 
     advice = build_refactor_advice(rule_id)
-    comment_prefix = "#" if file_path.endswith(".py") else "//"
+    hash_comment_exts = (".py", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".sh", ".env")
+    comment_prefix = "#" if file_path.lower().endswith(hash_comment_exts) else "//"
     stripped = line.rstrip("\r\n")
     eol = line[len(stripped):]
     if f"PQC-MIGRATION ({rule_id})" not in stripped:

@@ -50,7 +50,7 @@ function ProjectPicker({ projects, selectedId, onChange }) {
   )
 }
 
-export function SecurityScanPage({ projects, selectedProjectId, setSelectedProjectId }) {
+export function SecurityScanPage({ projects, selectedProjectId, setSelectedProjectId, onWorkspaceUpdated }) {
   const [running, setRunning] = useState(false)
   const [analysis, setAnalysis] = useState(null)
   const [certs, setCerts] = useState([])
@@ -76,6 +76,7 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
     try {
       const res = await api.post(`/projects/${selectedProjectId}/analyze`)
       setAnalysis(res.data)
+      onWorkspaceUpdated?.()
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to analyze project.')
     } finally {
@@ -251,6 +252,9 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
           </div>
         )}
       </section>
+      <footer className="footer">
+        QUANTUM SHIELD · SECURITY SCAN & QUANTUM RISK
+      </footer>
     </>
   )
 }
@@ -367,11 +371,14 @@ export function CallGraphPage({ projects, selectedProjectId, setSelectedProjectI
           </pre>
         </div>
       </section>
+      <footer className="footer">
+        QUANTUM SHIELD · AST, CFG/DFG & CALL GRAPH
+      </footer>
     </>
   )
 }
 
-export function MigrationPage({ projects, selectedProjectId, setSelectedProjectId }) {
+export function MigrationPage({ projects, selectedProjectId, setSelectedProjectId, onWorkspaceUpdated }) {
   const [busy, setBusy] = useState(false)
   const [impact, setImpact] = useState(null)
   const [migration, setMigration] = useState(null)
@@ -395,6 +402,7 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
     try {
       const res = await api.post(`/projects/${selectedProjectId}/migrate`, { apply, create_pr: apply })
       setMigration(res.data)
+      if (apply) onWorkspaceUpdated?.()
     } catch (err) {
       setError(err.response?.data?.detail || 'Migration failed.')
     } finally { setBusy(false) }
@@ -406,6 +414,7 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
     try {
       const res = await api.post(`/projects/${selectedProjectId}/validate`, { run_tests: true })
       setValidation(res.data)
+      onWorkspaceUpdated?.()
     } catch (err) {
       setError(err.response?.data?.detail || 'Validation failed.')
     } finally { setBusy(false) }
@@ -523,11 +532,14 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
           </div>
         )}
       </section>
+      <footer className="footer">
+        QUANTUM SHIELD · PQC MIGRATION & VALIDATION
+      </footer>
     </>
   )
 }
 
-export function SettingsPage() {
+export function SettingsPage({ backendStatus = 'online' }) {
   const [users, setUsers] = useState([])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -594,6 +606,30 @@ export function SettingsPage() {
           )}
         </div>
       </section>
+
+      <section className="panel activity-panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Backend API Configuration</h2>
+            <p className="panel-subtitle">Active endpoint and health status for this Quantum Shield workspace</p>
+          </div>
+          <span className="tag tag-green">{backendStatus.toUpperCase()}</span>
+        </div>
+        <div className="activity-list">
+          <div className="activity-row">
+            <div className="activity-main"><strong>API Base URL</strong><span>{api.defaults.baseURL}</span></div>
+            <span className="tag tag-cyan">FASTAPI</span>
+          </div>
+          <div className="activity-row">
+            <div className="activity-main"><strong>Interactive API Docs</strong><span>{api.defaults.baseURL}/docs</span></div>
+            <span className="tag tag-cyan">OPENAPI</span>
+          </div>
+        </div>
+      </section>
+
+      <footer className="footer">
+        QUANTUM SHIELD · USERS & CONFIGURATION
+      </footer>
     </>
   )
 }

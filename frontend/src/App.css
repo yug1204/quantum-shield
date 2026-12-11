@@ -8,8 +8,11 @@
 }
 
 .sidebar {
+  position: sticky;
+  top: 0;
   width: 250px;
-  min-height: 100vh;
+  height: 100vh;
+  overflow-y: auto;
   padding: 28px 18px;
   border-right: 1px solid var(--border);
   background: rgba(11, 18, 32, 0.96);
@@ -320,6 +323,8 @@
   border-radius: 5px;
   font-size: 10px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tag-cyan {
@@ -571,4 +576,26 @@
   .activity-time {
     display: none;
   }
+}
+
+
+button:disabled,
+.primary-button:disabled,
+.secondary-button:disabled,
+.icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed !important;
+  filter: grayscale(0.35);
+}
+
+input[type='file']::file-selector-button {
+  padding: 6px 12px;
+  margin-right: 10px;
+  border: 1px solid rgba(56, 217, 230, 0.35);
+  border-radius: 6px;
+  background: rgba(56, 217, 230, 0.12);
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }

@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Bar,
   BarChart,
@@ -54,8 +54,27 @@ const inputStyle = {
   outline: 'none',
 }
 
+const PAGE_SLUGS = {
+  Dashboard: 'dashboard',
+  Repositories: 'repositories',
+  'Security Scan': 'security-scan',
+  'Call Graph': 'call-graph',
+  'PQC Migration': 'pqc-migration',
+  Settings: 'settings',
+}
+
+const SLUG_TO_PAGE = Object.fromEntries(
+  Object.entries(PAGE_SLUGS).map(([k, v]) => [v, k]),
+)
+
+function readInitialPage() {
+  const slug = window.location.hash.replace(/^#/, '').toLowerCase()
+  return SLUG_TO_PAGE[slug] || 'Dashboard'
+}
+
 function App() {
-  const [activePage, setActivePage] = useState('Dashboard')
+  const [activePage, setActivePage] = useState(readInitialPage)
+  const [showNotifications, setShowNotifications] = useState(false)
   const [projects, setProjects] = useState([])
   const [selectedProjectId, setSelectedProjectId] = useState(null)
   const [dashboardStats, setDashboardStats] = useState(null)
@@ -63,6 +82,21 @@ function App() {
   const [backendStatus, setBackendStatus] = useState('checking')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const navigateTo = useCallback((page) => {
+    setActivePage(page)
+    setShowNotifications(false)
+    const slug = PAGE_SLUGS[page] || 'dashboard'
+    if (window.location.hash !== `#${slug}`) {
+      window.location.hash = slug
+    }
+  }, [])
+
+  useEffect(() => {
+    const onHash = () => setActivePage(readInitialPage())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   const loadDashboard = useCallback(async () => {
     const [healthResponse, projectsResponse, dashRes, histRes] = await Promise.all([
@@ -141,7 +175,7 @@ function App() {
             <button
               key={label}
               className={`nav-item ${activePage === label ? 'active' : ''}`}
-              onClick={() => setActivePage(label)}
+              onClick={() => navigateTo(label)}
             >
               <Icon size={18} />
               <span>{label}</span>
@@ -153,7 +187,7 @@ function App() {
 
         <button
           className={`nav-item ${activePage === 'Settings' ? 'active' : ''}`}
-          onClick={() => setActivePage('Settings')}
+          onClick={() => navigateTo('Settings')}
         >
           <Settings size={18} />
           <span>Settings</span>
@@ -189,19 +223,67 @@ function App() {
             Workspace / <strong>{activePage}</strong>
           </div>
 
-          <div className="topbar-right">
+          <div className="topbar-right" style={{ position: 'relative' }}>
             <button
               className="icon-button"
-              title="Refresh dashboard"
+              title="Refresh workspace"
               onClick={fetchDashboardData}
               disabled={loading}
             >
               <RefreshCw size={16} />
             </button>
 
-            <button className="icon-button" title="Notifications">
+            <button
+              className="icon-button"
+              title="Audit notifications"
+              onClick={() => setShowNotifications((prev) => !prev)}
+            >
               <Bell size={17} />
             </button>
+
+            {showNotifications && (
+              <div
+                className="panel"
+                style={{
+                  position: 'absolute',
+                  top: 46,
+                  right: 0,
+                  width: 320,
+                  zIndex: 30,
+                  padding: 14,
+                  boxShadow: '0 14px 32px rgba(0, 0, 0, 0.45)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <strong style={{ fontSize: 13 }}>Recent Audit Activity</strong>
+                  <span className="tag tag-cyan">
+                    {(auditHistory?.risk_history?.length || 0) + (auditHistory?.migrations?.length || 0)} EVENTS
+                  </span>
+                </div>
+                {((auditHistory?.risk_history?.length || 0) + (auditHistory?.migrations?.length || 0)) === 0 ? (
+                  <p className="system-caption">No scan, migration, or report events yet.</p>
+                ) : (
+                  <div className="activity-list" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                    {(auditHistory?.risk_history || []).slice(0, 4).map((r) => (
+                      <div className="activity-row" key={`r-${r.id}`}>
+                        <div className="activity-main">
+                          <strong>Project #{r.project_id} Risk: {r.risk_score}</strong>
+                          <span>Readiness {r.readiness_score} ({r.level})</span>
+                        </div>
+                      </div>
+                    ))}
+                    {(auditHistory?.migrations || []).slice(0, 4).map((m) => (
+                      <div className="activity-row" key={`m-${m.id}`}>
+                        <div className="activity-main">
+                          <strong>{m.file_path}</strong>
+                          <span>{m.old_crypto} → {m.new_crypto} ({m.status})</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="avatar">QS</div>
           </div>
@@ -215,19 +297,24 @@ function App() {
             loading={loading}
             error={error}
             backendStatus={backendStatus}
-            setActivePage={setActivePage}
+            setActivePage={navigateTo}
           />
         ) : activePage === 'Repositories' ? (
           <RepositoriesPage
             projects={projects}
             loading={loading}
             refreshProjects={fetchDashboardData}
+            onInspectProject={(pid) => {
+              setSelectedProjectId(pid)
+              navigateTo('Security Scan')
+            }}
           />
         ) : activePage === 'Security Scan' ? (
           <SecurityScanPage
             projects={projects}
             selectedProjectId={selectedProjectId}
             setSelectedProjectId={setSelectedProjectId}
+            onWorkspaceUpdated={fetchDashboardData}
           />
         ) : activePage === 'Call Graph' ? (
           <CallGraphPage
@@ -240,9 +327,10 @@ function App() {
             projects={projects}
             selectedProjectId={selectedProjectId}
             setSelectedProjectId={setSelectedProjectId}
+            onWorkspaceUpdated={fetchDashboardData}
           />
         ) : (
-          <SettingsPage />
+          <SettingsPage backendStatus={backendStatus} />
         )}
       </main>
     </div>
@@ -469,15 +557,28 @@ function Dashboard({
   )
 }
 
-function RepositoriesPage({ projects, loading, refreshProjects }) {
+function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject }) {
   const [repoUrl, setRepoUrl] = useState('')
   const [branch, setBranch] = useState('')
   const [projectName, setProjectName] = useState('')
   const [zipFile, setZipFile] = useState(null)
   const [zipProjectName, setZipProjectName] = useState('')
+  const zipInputRef = useRef(null)
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+
+  const handleDeleteProject = async (projectId) => {
+    setMessage('')
+    setError('')
+    try {
+      await api.delete(`/projects/${projectId}`)
+      setMessage(`Deleted project #${projectId}.`)
+      await refreshProjects()
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to delete project.')
+    }
+  }
 
   const handleGithubSubmit = async (event) => {
     event.preventDefault()
@@ -542,6 +643,7 @@ function RepositoriesPage({ projects, loading, refreshProjects }) {
 
       setZipFile(null)
       setZipProjectName('')
+      if (zipInputRef.current) zipInputRef.current.value = ''
 
       await refreshProjects()
     } catch (err) {
@@ -679,6 +781,7 @@ function RepositoriesPage({ projects, loading, refreshProjects }) {
             <label>
               ZIP Archive *
               <input
+                ref={zipInputRef}
                 style={inputStyle}
                 type="file"
                 accept=".zip,application/zip"
@@ -784,7 +887,21 @@ function RepositoriesPage({ projects, loading, refreshProjects }) {
                   ))}
                 </div>
 
-                <span className="tag tag-green">REGISTERED</span>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <button
+                    className="secondary-button"
+                    onClick={() => onInspectProject(project.id)}
+                  >
+                    Scan
+                  </button>
+                  <button
+                    className="secondary-button"
+                    onClick={() => handleDeleteProject(project.id)}
+                  >
+                    Delete
+                  </button>
+                  <span className="tag tag-green">REGISTERED</span>
+                </div>
               </div>
             ))}
           </div>
