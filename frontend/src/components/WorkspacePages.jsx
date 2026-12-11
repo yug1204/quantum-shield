@@ -21,6 +21,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import api from '../services/api'
+import pqcMigrationGraphic from '../assets/qs-pqc-migration.svg'
 
 const fieldStyle = {
   width: '100%',
@@ -512,7 +513,14 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
           </div>
         </div>
         {!migration ? (
-          <div className="empty-state">No migration patches generated in this session yet.</div>
+          <div className="empty-state">
+            <img
+              src={pqcMigrationGraphic}
+              alt="Classical to NIST PQC migration pipeline"
+              style={{ width: '100%', maxWidth: 680, borderRadius: 12, marginBottom: 14 }}
+            />
+            <div>No migration patches generated in this session yet.</div>
+          </div>
         ) : (
           <div className="activity-list">
             {migration.migrations.map((m, idx) => (

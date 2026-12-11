@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" fill="none">
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="960" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="60%" stop-color="#111d32"/>
+      <stop offset="100%" stop-color="#15233c"/>
+    </linearGradient>
+    <radialGradient id="heroCyan" cx="76%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#38d9e6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38d9e6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heroPurple" cx="88%" cy="22%" r="35%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shieldEdge" x1="650" y1="48" x2="840" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38d9e6"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-opacity="0.55" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="300" rx="18" fill="url(#heroBg)"/>
+  <rect width="960" height="300" rx="18" fill="url(#grid)"/>
+  <rect width="960" height="300" rx="18" fill="url(#heroCyan)"/>
+  <rect width="960" height="300" rx="18" fill="url(#heroPurple)"/>
+
+  <!-- Subtle data-flow circuit lines from left to right shield -->
+  <g stroke="#38d9e6" stroke-opacity="0.25" stroke-width="1.5">
+    <path d="M40 90H430L470 120H620"/>
+    <path d="M40 150H600"/>
+    <path d="M40 210H450L490 180H620"/>
+  </g>
+  <circle cx="430" cy="90" r="3.5" fill="#38d9e6" fill-opacity="0.6"/>
+  <circle cx="490" cy="180" r="3.5" fill="#a855f7" fill-opacity="0.7"/>
+  <circle cx="545" cy="150" r="4" fill="#38d9e6" fill-opacity="0.8"/>
+
+  <!-- Geometric PQC Lattice Mesh -->
+  <g stroke="#38d9e6" stroke-opacity="0.22" stroke-width="1">
+    <polygon points="620,150 675,75 745,55 820,85 865,155 820,225 745,245 675,220"/>
+    <line x1="675" y1="75" x2="820" y2="225"/>
+    <line x1="820" y1="85" x2="675" y2="220"/>
+    <line x1="745" y1="55" x2="745" y2="245"/>
+    <line x1="620" y1="150" x2="865" y2="155"/>
+  </g>
+
+  <!-- Central Holographic Shield -->
+  <path d="M745 58L825 90V148C825 198 790 234 745 248C700 234 665 198 665 148V90L745 58Z"
+        fill="#0b1220" fill-opacity="0.88" stroke="url(#shieldEdge)" stroke-width="3"/>
+  <path d="M745 78L805 102V146C805 184 778 212 745 224C712 212 685 184 685 146V102L745 78Z"
+        stroke="#38d9e6" stroke-opacity="0.35" stroke-width="1.5"/>
+
+  <!-- Quantum Orbitals + Core -->
+  <ellipse cx="745" cy="148" rx="42" ry="16" transform="rotate(28 745 148)" stroke="#a855f7" stroke-width="2"/>
+  <ellipse cx="745" cy="148" rx="42" ry="16" transform="rotate(-28 745 148)" stroke="#38d9e6" stroke-width="2"/>
+  <circle cx="745" cy="148" r="14" fill="#0d1625" stroke="#38d9e6" stroke-width="2.5"/>
+  <circle cx="745" cy="148" r="5" fill="#38d9e6"/>
+
+  <!-- Lattice Node Dots -->
+  <circle cx="675" cy="75" r="4" fill="#38d9e6"/>
+  <circle cx="820" cy="85" r="4" fill="#a855f7"/>
+  <circle cx="865" cy="155" r="4" fill="#38d9e6"/>
+  <circle cx="820" cy="225" r="4" fill="#38d9e6"/>
+  <circle cx="675" cy="220" r="4" fill="#a855f7"/>
+  <circle cx="620" cy="150" r="4" fill="#38d9e6"/>
+</svg>

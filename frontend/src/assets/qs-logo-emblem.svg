@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="emblemStroke" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38d9e6"/>
+      <stop offset="55%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <radialGradient id="emblemGlow" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#38d9e6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0b1220" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0b1220"/>
+  <circle cx="64" cy="62" r="50" fill="url(#emblemGlow)"/>
+  <path d="M64 14L104 30V61C104 87 86.5 106 64 114C41.5 106 24 87 24 61V30L64 14Z" fill="#0f1a2d" stroke="url(#emblemStroke)" stroke-width="3.5"/>
+  <path d="M64 26L92 37.5V60C92 80 79.5 94.5 64 101C48.5 94.5 36 80 36 60V37.5L64 26Z" stroke="#38d9e6" stroke-opacity="0.25" stroke-width="1.5"/>
+  <g stroke="#38d9e6" stroke-opacity="0.45" stroke-width="1.2">
+    <line x1="44" y1="48" x2="84" y2="48"/>
+    <line x1="40" y1="64" x2="88" y2="64"/>
+    <line x1="48" y1="80" x2="80" y2="80"/>
+    <line x1="64" y1="36" x2="64" y2="90"/>
+  </g>
+  <ellipse cx="64" cy="62" rx="24" ry="10" transform="rotate(32 64 62)" stroke="#a855f7" stroke-width="2.2"/>
+  <ellipse cx="64" cy="62" rx="24" ry="10" transform="rotate(-32 64 62)" stroke="#38d9e6" stroke-width="2.2"/>
+  <circle cx="64" cy="62" r="9" fill="#0b1220" stroke="#38d9e6" stroke-width="2.5"/>
+  <circle cx="64" cy="62" r="3.5" fill="#38d9e6"/>
+  <circle cx="44" cy="49" r="2.5" fill="#a855f7"/>
+  <circle cx="84" cy="75" r="2.5" fill="#38d9e6"/>
+</svg>

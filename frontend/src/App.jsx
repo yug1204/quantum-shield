@@ -11,7 +11,6 @@ import {
 import {
   Activity,
   Bell,
-  Shield,
   LayoutDashboard,
   FolderGit2,
   ScanSearch,
@@ -27,6 +26,8 @@ import {
 } from 'lucide-react'
 
 import api from './services/api'
+import logoEmblem from './assets/qs-logo-emblem.svg'
+import heroBanner from './assets/qs-hero-banner.svg'
 import {
   CallGraphPage,
   MigrationPage,
@@ -159,7 +160,7 @@ function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">
-            <Shield size={22} />
+            <img src={logoEmblem} alt="Quantum Shield logo" style={{ width: 28, height: 28, borderRadius: 6 }} />
           </div>
 
           <div className="brand-copy">
@@ -380,6 +381,39 @@ function Dashboard({
           <p className="system-caption">{error}</p>
         </div>
       )}
+
+      <section
+        className="panel"
+        style={{
+          marginBottom: 20,
+          padding: 0,
+          overflow: 'hidden',
+          position: 'relative',
+          minHeight: 170,
+          display: 'flex',
+          alignItems: 'center',
+        }}
+      >
+        <img
+          src={heroBanner}
+          alt="Quantum Shield post-quantum lattice visualization"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            opacity: 0.9,
+          }}
+        />
+        <div style={{ position: 'relative', zIndex: 1, padding: '24px 28px', maxWidth: 520 }}>
+          <div className="eyebrow">NIST FIPS 203 / 204 / 205 READINESS</div>
+          <h2 style={{ fontSize: 20, marginBottom: 6 }}>Post-Quantum Cryptography Command Center</h2>
+          <p style={{ color: 'var(--muted)', fontSize: 12, lineHeight: 1.5 }}>
+            Scan multi-language repositories, X.509 certificates, and dependencies, score quantum exposure, and generate validated PQC refactors.
+          </p>
+        </div>
+      </section>
 
       <section className="metrics-grid">
         <MetricCard
