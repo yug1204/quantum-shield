@@ -23,6 +23,7 @@ import {
   LockKeyhole,
   ArrowUpRight,
   Upload,
+  Sparkles,
 } from 'lucide-react'
 
 import api from './services/api'
@@ -34,6 +35,7 @@ import {
   SecurityScanPage,
   SettingsPage,
 } from './components/WorkspacePages'
+import { AdvancedToolsPage } from './components/AdvancedToolsPage'
 import './App.css'
 
 const navigation = [
@@ -42,6 +44,7 @@ const navigation = [
   { label: 'Security Scan', icon: ScanSearch },
   { label: 'Call Graph', icon: GitBranch },
   { label: 'PQC Migration', icon: ShieldCheck },
+  { label: 'Advanced Tools', icon: Sparkles },
 ]
 
 const inputStyle = {
@@ -61,6 +64,7 @@ const PAGE_SLUGS = {
   'Security Scan': 'security-scan',
   'Call Graph': 'call-graph',
   'PQC Migration': 'pqc-migration',
+  'Advanced Tools': 'advanced-tools',
   Settings: 'settings',
 }
 
@@ -329,6 +333,12 @@ function App() {
             selectedProjectId={selectedProjectId}
             setSelectedProjectId={setSelectedProjectId}
             onWorkspaceUpdated={fetchDashboardData}
+          />
+        ) : activePage === 'Advanced Tools' ? (
+          <AdvancedToolsPage
+            projects={projects}
+            selectedProjectId={selectedProjectId}
+            setSelectedProjectId={setSelectedProjectId}
           />
         ) : (
           <SettingsPage backendStatus={backendStatus} />
