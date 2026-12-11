@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
+from .clike_flow_graph import build_clike_flow_graphs
 from .clike_parser import parse_c, parse_cpp, parse_javascript, parse_typescript
 from .flow_graph import build_control_flow_graph, build_data_flow_graph
 from .graph import build_call_graph
@@ -65,6 +66,10 @@ def parse_project(local_path: str | Path, files: Iterable[dict]) -> dict:
                 "cfg": build_control_flow_graph(source, f["path"]),
                 "dfg": build_data_flow_graph(source, f["path"]),
             }
+        elif not result["errors"]:
+            flow_graphs[f["path"]] = build_clike_flow_graphs(
+                source, f["path"], result.get("functions", [])
+            )
 
     graph = build_call_graph(parsed)
     return {

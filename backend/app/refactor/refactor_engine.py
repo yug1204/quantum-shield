@@ -155,6 +155,63 @@ def dilithium_sign(message: bytes, parameter_set: str = "ML-DSA-65") -> bytes:
     return b"ML-DSA-65-SIG:" + message[:32]
 '''
 
+JAVA_PQC_WRAPPER = '''// Auto-generated Quantum Shield PQC Wrapper Module (NIST FIPS 203 / 204).
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+
+public final class PqcShieldWrappers {
+    private PqcShieldWrappers() {}
+
+    public static KeyPair generateMlKemKeyPair() throws Exception {
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("ML-KEM");
+        return kpg.generateKeyPair();
+    }
+
+    public static KeyPair generateMlDsaKeyPair() throws Exception {
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("ML-DSA");
+        return kpg.generateKeyPair();
+    }
+}
+'''
+
+C_PQC_WRAPPER = '''/* Auto-generated Quantum Shield PQC Wrapper Header (liboqs / NIST FIPS 203 & 204). */
+#ifndef PQC_SHIELD_WRAPPERS_H
+#define PQC_SHIELD_WRAPPERS_H
+
+/* Link with -loqs when compiling with Open Quantum Safe liboqs. */
+#ifdef HAVE_LIBOQS
+#include <oqs/oqs.h>
+#endif
+
+static inline const char *pqc_shield_kem_alg(void) {
+    return "ML-KEM-768";
+}
+
+static inline const char *pqc_shield_sig_alg(void) {
+    return "ML-DSA-65";
+}
+
+#endif
+'''
+
+JS_PQC_WRAPPER = '''// Auto-generated Quantum Shield PQC Wrapper Module (NIST FIPS 203 / 204).
+// Replace stub calls with @noble/post-quantum or liboqs-node in production.
+export function kyberGenerateKeypair(parameterSet = "ML-KEM-768") {
+  return { algorithm: parameterSet, publicKey: null, secretKey: null };
+}
+
+export function dilithiumSign(message, parameterSet = "ML-DSA-65") {
+  return { algorithm: parameterSet, message, signature: null };
+}
+'''
+
+_WRAPPER_SPECS: tuple[tuple[tuple[str, ...], str, str], ...] = (
+    ((".py",), "pqc_shield_wrappers.py", PYTHON_PQC_WRAPPER),
+    ((".java",), "PqcShieldWrappers.java", JAVA_PQC_WRAPPER),
+    ((".c", ".cpp", ".cc", ".h", ".hpp"), "pqc_shield_wrappers.h", C_PQC_WRAPPER),
+    ((".js", ".jsx", ".ts", ".tsx"), "pqc_shield_wrappers.js", JS_PQC_WRAPPER),
+)
+
 
 _LINE_TRANSFORMS: tuple[tuple[str, re.Pattern[str], str, str, str], ...] = (
     # Hash modernization
@@ -275,20 +332,25 @@ def plan_and_apply_migrations(
             target.write_text("".join(new_lines), encoding="utf-8")
             modified_files += 1
 
-    if needs_py_wrapper:
-        # Place wrapper in the same directory as the first modified python file (and root if different)
-        py_dirs = {
-            PurePosixPath(m["file_path"]).parent
-            for m in migrations
-            if m["file_path"].endswith(".py") and "pqc_kyber_generate_keypair" in m.get("patch_diff", "")
-        }
-        for d in sorted(py_dirs):
-            wrapper_rel = (d / "pqc_shield_wrappers.py").as_posix()
-            wrapper_files.append(wrapper_rel)
-            if apply:
-                wrapper_abs = (root / wrapper_rel).resolve()
-                if root in wrapper_abs.parents or wrapper_abs.parent == root:
-                    wrapper_abs.write_text(PYTHON_PQC_WRAPPER, encoding="utf-8")
+    if migrations:
+        # Generate language-appropriate PQC wrapper helper modules for directories with PQC findings.
+        pqc_rules = {"QS001", "QS002", "QS003", "QS004", "QS010"}
+        created_set: set[str] = set()
+        for m in migrations:
+            fp = m["file_path"]
+            if m["rule_id"] not in pqc_rules and not (needs_py_wrapper and fp.endswith(".py")):
+                continue
+            parent = PurePosixPath(fp).parent
+            for exts, wrapper_name, wrapper_body in _WRAPPER_SPECS:
+                if fp.endswith(exts):
+                    wrapper_rel = (parent / wrapper_name).as_posix()
+                    if wrapper_rel not in created_set:
+                        created_set.add(wrapper_rel)
+                        wrapper_files.append(wrapper_rel)
+                        if apply:
+                            wrapper_abs = (root / wrapper_rel).resolve()
+                            if root in wrapper_abs.parents or wrapper_abs.parent == root:
+                                wrapper_abs.write_text(wrapper_body, encoding="utf-8")
 
     return {
         "files_modified": modified_files,

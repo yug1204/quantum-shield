@@ -1,0 +1,7 @@
+# Optional integrations (Celery/Redis queue, Alembic migrations, local HF/CodeBERT models, liboqs)
+celery>=5.4
+redis>=5.0
+alembic>=1.13
+transformers>=4.45
+torch>=2.4
+# liboqs-python  # requires native liboqs shared library

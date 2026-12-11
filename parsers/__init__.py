@@ -1,3 +1,4 @@
+from .clike_flow_graph import build_clike_flow_graphs
 from .clike_parser import parse_c, parse_cpp, parse_javascript, parse_typescript
 from .flow_graph import build_control_flow_graph, build_data_flow_graph
 from .graph import build_call_graph
@@ -17,4 +18,5 @@ __all__ = [
     "build_call_graph",
     "build_control_flow_graph",
     "build_data_flow_graph",
+    "build_clike_flow_graphs",
 ]

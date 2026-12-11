@@ -17,9 +17,26 @@ services:
     depends_on: [db, redis]
     environment:
       DATABASE_URL: postgresql+psycopg2://qs:qs_dev_password@db:5432/quantum_shield
+      REDIS_URL: redis://redis:6379/0
       REPOS_DIR: /data/repos
       REPORTS_DIR: /data/reports
     ports: ["8000:8000"]
+    volumes:
+      - ./backend:/app/backend
+      - ./parsers:/app/parsers
+      - repos:/data/repos
+      - reports:/data/reports
+
+  worker:
+    build: .
+    depends_on: [db, redis]
+    environment:
+      DATABASE_URL: postgresql+psycopg2://qs:qs_dev_password@db:5432/quantum_shield
+      REDIS_URL: redis://redis:6379/0
+      USE_CELERY: "true"
+      REPOS_DIR: /data/repos
+      REPORTS_DIR: /data/reports
+    command: ["sh", "-c", "python -c 'import celery' 2>/dev/null && celery -A backend.app.worker.celery_app worker --loglevel=info || python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8001"]
     volumes:
       - ./backend:/app/backend
       - ./parsers:/app/parsers

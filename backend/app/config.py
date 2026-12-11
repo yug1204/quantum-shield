@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     llm_endpoint: str | None = None
     llm_api_key: str | None = None
     llm_model: str = "codellama/CodeLlama-7b-Instruct-hf"
+    # Optional Phase 1-2 async worker & Neo4j Graph DB sync
+    redis_url: str = "redis://localhost:6379/0"
+    use_celery: bool = False
+    neo4j_url: str | None = None
+    neo4j_user: str = "neo4j"
+    neo4j_password: str = "neo4j"
 
 
 settings = Settings()

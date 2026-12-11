@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
+  Bar,
+  BarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
   CheckCircle2,
   Download,
   FileCode2,
@@ -47,6 +55,7 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
   const [analysis, setAnalysis] = useState(null)
   const [certs, setCerts] = useState([])
   const [deps, setDeps] = useState([])
+  const [jobInfo, setJobInfo] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -74,7 +83,27 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
     }
   }
 
+  const queueBackgroundJob = async () => {
+    if (!selectedProjectId) return
+    setError('')
+    try {
+      const res = await api.post(`/jobs/analyze/${selectedProjectId}`)
+      setJobInfo(res.data)
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not queue background job.')
+    }
+  }
+
   const risk = analysis?.quantum_risk
+  const factorChart = risk
+    ? [
+        { factor: 'Severity', score: risk.severity },
+        { factor: 'Exposure', score: risk.exposure },
+        { factor: 'Quantum', score: risk.quantum_impact },
+        { factor: 'Criticality', score: risk.business_criticality },
+        { factor: 'Cost', score: risk.migration_cost },
+      ]
+    : []
 
   return (
     <>
@@ -84,14 +113,23 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
           <h1>Security Scan & Quantum Risk</h1>
           <p>Run hybrid AST + rule-based crypto detection and 5-factor quantum readiness scoring.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <ProjectPicker projects={projects} selectedId={selectedProjectId} onChange={setSelectedProjectId} />
+          <button className="secondary-button" onClick={queueBackgroundJob} disabled={!selectedProjectId}>
+            Queue Job
+          </button>
           <button className="primary-button" onClick={runAnalysis} disabled={running || !selectedProjectId}>
             <ScanSearch size={16} />
             {running ? 'Analyzing...' : 'Run Analyze'}
           </button>
         </div>
       </section>
+
+      {jobInfo && (
+        <div className="panel" style={{ marginBottom: 16 }}>
+          <strong>Async Job Queued:</strong> {jobInfo.job_id} ({jobInfo.backend}) · Status: {jobInfo.status}
+        </div>
+      )}
 
       {error && <div className="panel" style={{ marginBottom: 16, color: 'var(--red)' }}>{error}</div>}
 
@@ -128,6 +166,16 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
                 <h2 className="panel-title">5-Factor Risk Breakdown (QS-PQC-ME-102)</h2>
                 <p className="panel-subtitle">0.30·Severity + 0.20·Exposure + 0.20·Quantum + 0.15·Criticality + 0.15·Cost</p>
               </div>
+            </div>
+            <div style={{ width: '100%', height: 170, marginBottom: 12 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={factorChart}>
+                  <XAxis dataKey="factor" stroke="#92a0b5" fontSize={11} />
+                  <YAxis domain={[0, 100]} stroke="#92a0b5" fontSize={11} />
+                  <Tooltip />
+                  <Bar dataKey="score" fill="#38d9e6" radius={[5, 5, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
             <div className="activity-list">
               {[
@@ -211,6 +259,7 @@ export function CallGraphPage({ projects, selectedProjectId, setSelectedProjectI
   const [loading, setLoading] = useState(false)
   const [parseData, setParseData] = useState(null)
   const [cypher, setCypher] = useState('')
+  const [syncResult, setSyncResult] = useState(null)
   const [error, setError] = useState('')
 
   const runParse = async () => {
@@ -231,6 +280,17 @@ export function CallGraphPage({ projects, selectedProjectId, setSelectedProjectI
     }
   }
 
+  const syncNeo4j = async () => {
+    if (!selectedProjectId) return
+    setError('')
+    try {
+      const res = await api.post(`/projects/${selectedProjectId}/graph/sync`)
+      setSyncResult(res.data)
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Neo4j sync failed.')
+    }
+  }
+
   const repo = parseData?.repositories?.[0]
 
   return (
@@ -241,14 +301,23 @@ export function CallGraphPage({ projects, selectedProjectId, setSelectedProjectI
           <h1>AST & Graph Construction</h1>
           <p>Multi-language parser (Python, Java, C, C++, JS, TS), CFG/DFG, and Neo4j Cypher export.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <ProjectPicker projects={projects} selectedId={selectedProjectId} onChange={setSelectedProjectId} />
+          <button className="secondary-button" onClick={syncNeo4j} disabled={!selectedProjectId}>
+            Sync Neo4j
+          </button>
           <button className="primary-button" onClick={runParse} disabled={loading || !selectedProjectId}>
             <GitBranch size={16} />
             {loading ? 'Parsing...' : 'Build AST & Graph'}
           </button>
         </div>
       </section>
+
+      {syncResult && (
+        <div className="panel" style={{ marginBottom: 16 }}>
+          <strong>Neo4j Sync:</strong> {syncResult.synced ? 'Synced to Neo4j' : syncResult.reason} ({syncResult.node_count} nodes, {syncResult.edge_count} edges)
+        </div>
+      )}
 
       {error && <div className="panel" style={{ marginBottom: 16, color: 'var(--red)' }}>{error}</div>}
 

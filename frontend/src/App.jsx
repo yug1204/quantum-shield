@@ -1,6 +1,14 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
+  Bar,
+  BarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
   Activity,
   Bell,
   Shield,
@@ -56,27 +64,31 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const loadDashboard = useCallback(async () => {
+    const [healthResponse, projectsResponse, dashRes, histRes] = await Promise.all([
+      api.get('/health'),
+      api.get('/projects'),
+      api.get('/dashboard').catch(() => ({ data: null })),
+      api.get('/history').catch(() => ({ data: null })),
+    ])
+    return { healthResponse, projectsResponse, dashRes, histRes }
+  }, [])
+
+  const applyDashboardPayload = useCallback(({ healthResponse, projectsResponse, dashRes, histRes }) => {
+    setBackendStatus(healthResponse.data?.status === 'ok' ? 'online' : 'offline')
+    const list = Array.isArray(projectsResponse.data) ? projectsResponse.data : []
+    setProjects(list)
+    setSelectedProjectId((prev) => prev || (list.length > 0 ? list[0].id : null))
+    setDashboardStats(dashRes.data)
+    setAuditHistory(histRes.data)
+  }, [])
+
   const fetchDashboardData = useCallback(async () => {
     setLoading(true)
     setError('')
-
     try {
-      const [healthResponse, projectsResponse, dashRes, histRes] = await Promise.all([
-        api.get('/health'),
-        api.get('/projects'),
-        api.get('/dashboard').catch(() => ({ data: null })),
-        api.get('/history').catch(() => ({ data: null })),
-      ])
-
-      setBackendStatus(
-        healthResponse.data?.status === 'ok' ? 'online' : 'offline',
-      )
-
-      const list = Array.isArray(projectsResponse.data) ? projectsResponse.data : []
-      setProjects(list)
-      setSelectedProjectId((prev) => prev || (list.length > 0 ? list[0].id : null))
-      setDashboardStats(dashRes.data)
-      setAuditHistory(histRes.data)
+      const payload = await loadDashboard()
+      applyDashboardPayload(payload)
     } catch (err) {
       setBackendStatus('offline')
       setError(
@@ -86,11 +98,27 @@ function App() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [applyDashboardPayload, loadDashboard])
 
   useEffect(() => {
-    void fetchDashboardData()
-  }, [fetchDashboardData])
+    let active = true
+    loadDashboard()
+      .then((payload) => {
+        if (active) applyDashboardPayload(payload)
+      })
+      .catch((err) => {
+        if (active) {
+          setBackendStatus('offline')
+          setError(err.response?.data?.detail || 'Unable to connect to the Quantum Shield API.')
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [applyDashboardPayload, loadDashboard])
 
   return (
     <div className="app-shell">
@@ -380,6 +408,28 @@ function Dashboard({
           </div>
         </div>
       </section>
+
+      {(dashboardStats?.projects?.length || 0) > 0 && (
+        <section className="panel activity-panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Quantum Readiness Across Projects</h2>
+              <p className="panel-subtitle">Readiness score (0–100) vs risk score per project</p>
+            </div>
+          </div>
+          <div style={{ width: '100%', height: 220 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dashboardStats.projects}>
+                <XAxis dataKey="name" stroke="#92a0b5" fontSize={12} />
+                <YAxis domain={[0, 100]} stroke="#92a0b5" fontSize={12} />
+                <Tooltip />
+                <Bar dataKey="readiness_score" name="Readiness" fill="#38d9e6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="risk_score" name="Risk" fill="#ef4444" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
 
       <section className="panel activity-panel">
         <div className="panel-header">

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models  # noqa: F401 - register all SQLAlchemy tables
 from .config import settings
 from .db import Base, engine
-from .routers import analyze, ingest, migration, parse, refactor, reports, risk, scan, validate
+from .routers import analyze, ingest, jobs, migration, parse, refactor, reports, risk, scan, validate
 
 
 @asynccontextmanager
@@ -41,3 +41,4 @@ app.include_router(refactor.router)
 app.include_router(risk.router)
 app.include_router(validate.router)
 app.include_router(reports.router)
+app.include_router(jobs.router)

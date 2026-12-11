@@ -10,8 +10,8 @@ Identify classical cryptography vulnerabilities across multi-language codebases,
 
 | Phase | Capabilities | Key Modules |
 |-------|-------------|-------------|
-| **Phase 1 — Ingestion** | GitHub clone, ZIP upload, local path ingestion, file classification, X.509/CSR/key/keystore inspection, 10-ecosystem dependency parsing | `backend/app/routers/ingest.py`, `backend/app/services/` |
-| **Phase 2 — AST & Graph** | Python `ast`, Java, C/C++, JS/TS parsers, Call Graph, Python CFG & DFG, relational Graph DB (`ASTRecord`, `GraphNode`, `GraphEdge`), Neo4j Cypher export | `parsers/`, `backend/app/routers/parse.py` |
+| **Phase 1 — Ingestion** | GitHub clone, ZIP upload, local path ingestion, file classification, X.509/CSR/key/keystore inspection, 10-ecosystem dependency parsing, Alembic schema, Celery/Redis async jobs | `backend/app/routers/ingest.py`, `backend/app/worker.py`, `alembic/` |
+| **Phase 2 — AST & Graph** | Python `ast`, Java, C/C++, JS/TS parsers, Call Graph, multi-language CFG & DFG, relational Graph DB (`ASTRecord`, `GraphNode`, `GraphEdge`), Neo4j Cypher export & HTTP sync | `parsers/`, `backend/app/routers/parse.py`, `backend/app/services/graph_sync.py` |
 | **Phase 3 — Hybrid AI/Rule Scan** | Evidence-first rules (`QS001`–`QS010`), AST call-graph semantic detector, optional Hugging Face/OpenAI LLM enrichment | `backend/app/ai/detector.py`, `backend/app/routers/scan.py`, `backend/app/routers/analyze.py` |
 | **Phase 4 — Quantum Risk Scoring** | 5-factor formula (`0.30*Severity + 0.20*Exposure + 0.20*Quantum + 0.15*Criticality + 0.15*Cost`), Readiness Score (`0–100`), per-file heatmap, `RiskScore` history | `backend/app/risk/risk_engine.py`, `backend/app/routers/risk.py` |
 | **Phase 5 — Automated PQC Refactoring** | Migration impact analysis, unified diffs, automated modernization (`SHA-3`, `AES-GCM`, `secrets`), `pqc_shield_wrappers.py` (`liboqs`/Kyber/Dilithium), `MigrationHistory`, Git branch & GitHub PR automation | `backend/app/refactor/`, `backend/app/migration/`, `backend/app/routers/refactor.py` |
@@ -53,6 +53,8 @@ docker compose up --build
 | `GET` | `/projects`, `/projects/{id}`, `/projects/{id}/files`, `/projects/{id}/certificates`, `/projects/{id}/dependencies` | Query ingested metadata |
 | `POST` | `/projects/{id}/parse` | Parse ASTs (Python, Java, C, C++, JS, TS), CFG/DFG, and persist Call Graph |
 | `GET` | `/projects/{id}/graph?format=json\|cypher` | Query Graph DB or export Neo4j Cypher |
+| `POST` | `/projects/{id}/graph/sync` | Sync graph nodes & edges to Neo4j HTTP Cypher API |
+| `POST` | `/jobs/analyze/{id}`, `GET /jobs/{job_id}` | Enqueue & poll async background analysis job |
 | `POST` | `/scan`, `/projects/{id}/analyze` | Run rule + AST (+ optional LLM) vulnerability detection & risk scoring |
 | `GET` | `/projects/{id}/risk`, `/risk`, `/history` | 5-factor quantum risk breakdown, heatmap, and audit timeline |
 | `POST` | `/projects/{id}/migration-impact`, `/refactor/`, `/projects/{id}/migrate`, `/migrate` | Migration roadmap, advisory guidance, unified diffs, PQC wrappers, & PR automation |
