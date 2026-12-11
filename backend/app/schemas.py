@@ -9,6 +9,11 @@ class GithubIngestRequest(BaseModel):
     project_name: str | None = None
 
 
+class LocalIngestRequest(BaseModel):
+    local_path: str
+    project_name: str | None = None
+
+
 class FileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -20,6 +25,41 @@ class FileOut(BaseModel):
     sha256: str
     line_count: int
     crypto_hints: list[str]
+
+
+class DependencyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    repo_id: int
+    ecosystem: str
+    name: str
+    version_spec: str | None
+    scope: str | None
+    manifest_path: str
+    is_crypto_library: bool
+
+
+class CertificateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    repo_id: int
+    file_path: str
+    kind: str
+    key_algorithm: str | None
+    key_size: int | None
+    curve: str | None
+    subject: str | None
+    issuer: str | None
+    signature_algorithm: str | None
+    signature_hash: str | None
+    not_before: datetime | None
+    not_after: datetime | None
+    is_self_signed: bool | None
+    fingerprint_sha256: str | None
+    quantum_vulnerable: bool
+    notes: list[str]
 
 
 class RepositoryOut(BaseModel):
@@ -39,5 +79,6 @@ class ProjectOut(BaseModel):
 
     id: int
     name: str
+    description: str | None = None
     created_at: datetime
     repositories: list[RepositoryOut] = []

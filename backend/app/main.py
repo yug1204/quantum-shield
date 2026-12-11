@@ -3,33 +3,41 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import models  # noqa: F401 - register all SQLAlchemy tables
 from .config import settings
 from .db import Base, engine
-from .routers import ingest, parse
+from .routers import analyze, ingest, migration, parse, refactor, reports, risk, scan, validate
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.repos_dir.mkdir(parents=True, exist_ok=True)
-    Base.metadata.create_all(bind=engine)  # swap for Alembic once schema stabilises
+    settings.reports_dir.mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(bind=engine)
     yield
 
 
-app = FastAPI(title="Quantum Shield API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Quantum Shield API", version="1.0.0", lifespan=lifespan)
 
-# Shivam's React dev server (Vite default port)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", "http://localhost:3000", "http://localhost"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
 @app.get("/health")
-def health() -> dict:
+def health():
     return {"status": "ok"}
 
 
 app.include_router(ingest.router)
 app.include_router(parse.router)
+app.include_router(scan.router)
+app.include_router(analyze.router)
+app.include_router(migration.router)
+app.include_router(refactor.router)
+app.include_router(risk.router)
+app.include_router(validate.router)
+app.include_router(reports.router)

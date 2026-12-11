@@ -6,5 +6,7 @@ venv/
 *.db
 data/repos/*
 !data/repos/.gitkeep
+data/reports/*
+frontend/dist/
 node_modules/
 .pytest_cache/

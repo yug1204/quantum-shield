@@ -4,12 +4,21 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
+from .clike_parser import parse_c, parse_cpp, parse_javascript, parse_typescript
+from .flow_graph import build_control_flow_graph, build_data_flow_graph
 from .graph import build_call_graph
 from .java_parser import parse_java
 from .python_parser import empty_result, parse_python
 
 SCHEMA_VERSION = "1.0"
-PARSERS = {"python": parse_python, "java": parse_java}
+PARSERS = {
+    "python": parse_python,
+    "java": parse_java,
+    "c": parse_c,
+    "cpp": parse_cpp,
+    "javascript": parse_javascript,
+    "typescript": parse_typescript,
+}
 MAX_FILE_BYTES = 1_000_000
 
 
@@ -18,9 +27,9 @@ def parse_source(source: str, path: str, language: str) -> dict:
 
 
 def parse_project(local_path: str | Path, files: Iterable[dict]) -> dict:
-    """`files` = items shaped like Phase 1 output: {"path", "language", "kind", ...}."""
     root = Path(local_path).resolve()
     parsed: list[dict] = []
+    flow_graphs: dict[str, dict] = {}
     skipped: dict[str, int] = {}
 
     for f in files:
@@ -30,22 +39,32 @@ def parse_project(local_path: str | Path, files: Iterable[dict]) -> dict:
         if lang not in PARSERS:
             skipped[lang] = skipped.get(lang, 0) + 1
             continue
+
         full = (root / f["path"]).resolve()
-        if root not in full.parents:  # never read outside the project folder
+        if root not in full.parents:
             res = empty_result(f["path"], lang, "n/a")
             res["errors"].append("path outside project folder")
             parsed.append(res)
             continue
+
         try:
             if full.stat().st_size > MAX_FILE_BYTES:
                 raise OSError("file too large")
-            text = full.read_text(encoding="utf-8", errors="replace")
+            source = full.read_text(encoding="utf-8", errors="replace")
         except OSError as e:
             res = empty_result(f["path"], lang, "n/a")
             res["errors"].append(str(e))
             parsed.append(res)
             continue
-        parsed.append(parse_source(text, f["path"], lang))
+
+        result = parse_source(source, f["path"], lang)
+        parsed.append(result)
+
+        if lang == "python" and not result["errors"]:
+            flow_graphs[f["path"]] = {
+                "cfg": build_control_flow_graph(source, f["path"]),
+                "dfg": build_data_flow_graph(source, f["path"]),
+            }
 
     graph = build_call_graph(parsed)
     return {
@@ -58,7 +77,9 @@ def parse_project(local_path: str | Path, files: Iterable[dict]) -> dict:
             "functions": len(graph["nodes"]),
             "calls": len(graph["edges"]) + sum(len(p["module_calls"]) for p in parsed),
             "resolved_edges": sum(1 for e in graph["edges"] if e["to_node"]),
+            "files_with_flow_graphs": len(flow_graphs),
         },
         "files": parsed,
         "call_graph": graph,
+        "flow_graphs": flow_graphs,
     }

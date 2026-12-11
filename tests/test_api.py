@@ -84,8 +84,8 @@ def test_parse_project(client):
     p = client.post(f"/projects/{pid}/parse")
     assert p.status_code == 200, p.text
     repo = p.json()["repositories"][0]
-    assert repo["summary"]["files_parsed"] == 2          # auth.py + Signer.java (the .c file is skipped)
-    assert repo["summary"]["skipped_unsupported_language"] == {"c": 1}
+    assert repo["summary"]["files_parsed"] == 3          # auth.py + Signer.java + crypto_utils.c
+    assert repo["summary"]["skipped_unsupported_language"] == {}
     assert client.post("/projects/999/parse").status_code == 404
 
 

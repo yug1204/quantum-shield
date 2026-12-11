@@ -9,7 +9,16 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from backend.app.services.file_filter import scan_directory  # noqa: E402
-from parsers import build_call_graph, parse_java, parse_project, parse_python  # noqa: E402
+from parsers import (  # noqa: E402
+    build_call_graph,
+    parse_c,
+    parse_cpp,
+    parse_java,
+    parse_javascript,
+    parse_project,
+    parse_python,
+    parse_typescript,
+)
 
 SAMPLE = ROOT / "sample_vulnerable_repo"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -165,9 +174,13 @@ def test_parse_sample_repo():
     files = [asdict(f) for f in scan_directory(SAMPLE)]
     res = parse_project(SAMPLE, files)
     s = res["summary"]
-    assert s["files_parsed"] == 2 and s["files_with_errors"] == 0
-    assert s["skipped_unsupported_language"] == {"c": 1}
+    assert s["files_parsed"] == 3 and s["files_with_errors"] == 0
+    assert s["skipped_unsupported_language"] == {}
     by_path = {f["path"]: f for f in res["files"]}
+
+    c_funcs = by_id(by_path["src/crypto_utils.c"])
+    assert "make_key" in c_funcs
+    assert "RSA_new" in [c["name"] for c in c_funcs["make_key"]["calls"]]
 
     py = by_id(by_path["src/auth.py"])
     assert py["make_keys"]["calls"][0]["resolved"] == "Crypto.PublicKey.RSA.generate"
@@ -187,3 +200,69 @@ def test_parse_project_blocks_path_escape(tmp_path):
     res = parse_project(tmp_path / "proj", [{"path": "../secret.py", "language": "python", "kind": "source"}])
     assert res["files"][0]["functions"] == []
     assert "outside" in res["files"][0]["errors"][0]
+
+
+# ------------------------------------------------------------------ c / cpp / js / ts
+def test_c_and_cpp_parsers():
+    c_src = '''
+#include <openssl/evp.h>
+struct KeyCtx { int bits; };
+int gen_rsa(int bits) {
+    EVP_PKEY_keygen_init(0);
+    return bits;
+}
+'''
+    rc = parse_c(c_src, "key.c")
+    assert rc["errors"] == []
+    assert [i["module"] for i in rc["imports"]] == ["openssl/evp.h"]
+    assert [c["name"] for c in rc["classes"]] == ["KeyCtx"]
+    assert "gen_rsa" in by_id(rc)
+    assert by_id(rc)["gen_rsa"]["calls"][0]["name"] == "EVP_PKEY_keygen_init"
+
+    cpp_src = '''
+#include <openssl/ec.h>
+class Signer {
+public:
+    void sign(const char* msg) { EC_KEY_new_by_curve_name(415); }
+};
+'''
+    rcpp = parse_cpp(cpp_src, "signer.cpp")
+    assert rcpp["errors"] == []
+    assert [c["name"] for c in rcpp["classes"]] == ["Signer"]
+    assert "Signer.sign" in by_id(rcpp)
+    assert by_id(rcpp)["Signer.sign"]["calls"][0]["args"] == [415]
+
+
+def test_js_and_ts_parsers():
+    js_src = '''
+import crypto from "crypto";
+const { createHash } = require("crypto");
+class TokenService {
+    hashToken(val) {
+        return crypto.createHash("sha1").update(val);
+    }
+}
+const genKey = (bits) => {
+    return crypto.generateKeyPairSync("rsa", { modulusLength: bits });
+};
+'''
+    rjs = parse_javascript(js_src, "auth.js")
+    assert rjs["errors"] == []
+    funcs = by_id(rjs)
+    assert "TokenService.hashToken" in funcs
+    assert "genKey" in funcs
+    call_names = {c["resolved"]: c["args"] for c in funcs["TokenService.hashToken"]["calls"]}
+    assert call_names["crypto.createHash"] == ["sha1"]
+    assert any(c["resolved"] == "crypto.generateKeyPairSync" and c["args"][0] == "rsa" for c in funcs["genKey"]["calls"])
+
+    ts_src = '''
+import * as forge from "node-forge";
+export function makeRsa(bits: number): string {
+    return forge.pki.rsa.generateKeyPair(2048);
+}
+'''
+    rts = parse_typescript(ts_src, "rsa.ts")
+    assert rts["errors"] == []
+    assert "makeRsa" in by_id(rts)
+    assert by_id(rts)["makeRsa"]["calls"][0]["resolved"] == "node-forge.pki.rsa.generateKeyPair"
+    assert by_id(rts)["makeRsa"]["calls"][0]["args"] == [2048]

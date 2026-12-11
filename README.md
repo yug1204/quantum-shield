@@ -1,73 +1,62 @@
-# Quantum Shield - Week 1-2 (Phase 1: Ingestion, Phase 2: Parser + Call Graph)
+# Quantum Shield
 
-Repo URL do -> code clone hoga -> relevant files filter hongi -> metadata DB mein save hoga.
+**AI-Powered Quantum Risk Assessment & Post-Quantum Cryptography Migration Platform (`QS-PQC-ME-102`)**
 
-## Quick start
+Identify classical cryptography vulnerabilities across multi-language codebases, certificates, and dependencies, score Quantum Readiness with the 5-factor model, generate and apply NIST PQC refactorings/wrappers, validate syntax and test suites, and export PDF audit reports.
 
+---
+
+## Architecture & Completed Phases
+
+| Phase | Capabilities | Key Modules |
+|-------|-------------|-------------|
+| **Phase 1 — Ingestion** | GitHub clone, ZIP upload, local path ingestion, file classification, X.509/CSR/key/keystore inspection, 10-ecosystem dependency parsing | `backend/app/routers/ingest.py`, `backend/app/services/` |
+| **Phase 2 — AST & Graph** | Python `ast`, Java, C/C++, JS/TS parsers, Call Graph, Python CFG & DFG, relational Graph DB (`ASTRecord`, `GraphNode`, `GraphEdge`), Neo4j Cypher export | `parsers/`, `backend/app/routers/parse.py` |
+| **Phase 3 — Hybrid AI/Rule Scan** | Evidence-first rules (`QS001`–`QS010`), AST call-graph semantic detector, optional Hugging Face/OpenAI LLM enrichment | `backend/app/ai/detector.py`, `backend/app/routers/scan.py`, `backend/app/routers/analyze.py` |
+| **Phase 4 — Quantum Risk Scoring** | 5-factor formula (`0.30*Severity + 0.20*Exposure + 0.20*Quantum + 0.15*Criticality + 0.15*Cost`), Readiness Score (`0–100`), per-file heatmap, `RiskScore` history | `backend/app/risk/risk_engine.py`, `backend/app/routers/risk.py` |
+| **Phase 5 — Automated PQC Refactoring** | Migration impact analysis, unified diffs, automated modernization (`SHA-3`, `AES-GCM`, `secrets`), `pqc_shield_wrappers.py` (`liboqs`/Kyber/Dilithium), `MigrationHistory`, Git branch & GitHub PR automation | `backend/app/refactor/`, `backend/app/migration/`, `backend/app/routers/refactor.py` |
+| **Phase 6 — Validation, Dashboard & Reports** | Syntax/AST validation, `pytest` runner, static re-scan delta, latency/memory benchmark, pure-Python PDF 1.4 audit report generator, React + Vite dashboard, `Users` | `backend/app/validation/`, `backend/app/services/pdf_report.py`, `backend/app/routers/validate.py`, `backend/app/routers/reports.py`, `frontend/` |
+
+---
+
+## Quick Start
+
+### Backend
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+.venv\Scripts\activate          # or: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-pytest -q                                   # core + API tests
-uvicorn backend.app.main:app --reload       # http://localhost:8000/docs
+pytest -v
+uvicorn backend.app.main:app --reload   # http://localhost:8000/docs
 ```
 
-Docker (FastAPI + PostgreSQL + Redis): `docker compose up --build`
-
-## Endpoints (Week 1)
-
-| Method | Path | Kaam |
-|---|---|---|
-| POST | `/github` | `{"repo_url": "https://github.com/owner/repo", "branch": "main"}` -> clone + scan + DB |
-| POST | `/upload` | `.zip` upload -> extract + scan + DB |
-| GET | `/projects` | saare projects |
-| GET | `/projects/{id}` | ek project + repos |
-| GET | `/projects/{id}/files?language=python&crypto_only=true` | files list |
-| POST | `/projects/{id}/parse` | (Week 2) AST summary + call graph for an ingested project |
-| GET | `/health` | health check |
-
-Try: `curl -X POST localhost:8000/github -H 'content-type: application/json' -d '{"repo_url":"https://github.com/<owner>/<repo>"}'`
-
-## Week 2: parser + call graph
-
+### Frontend
 ```bash
-python -m parsers.cli sample_vulnerable_repo              # prints a summary
-python -m parsers.cli path/to/code --out result.json      # full JSON
-```
-- Python: standard-library `ast` (exact). Java: lightweight parser (comments/strings masked, braces matched). C/C++/JS/TS are skipped for now and counted in `skipped_unsupported_language`.
-- Every function lists its calls with `resolved` names (imports expanded, e.g. `java.security.MessageDigest.getInstance`) and literal args (`["SHA-1"]`, `[2048]`) - this is what the Phase 3 crypto detector reads.
-- Output contract: `schemas/parse_output.schema.json`.
-- Known limits: call-graph edges are name based (library calls stay unresolved on purpose); Java parser is not a full grammar - swap in Tree-sitter later behind `parse_java(source, path)`.
-
-## Folder layout
-
-```
-backend/app/services/   file_filter.py  git_service.py  ingestion.py   <- core logic (stdlib only)
-backend/app/routers/    ingest.py                                       <- FastAPI endpoints
-backend/app/            models.py db.py schemas.py config.py main.py
-schemas/                ingestion_output.schema.json (Sahil -> Ritesh), parse_output.schema.json (Ritesh -> Shree)
-sample_vulnerable_repo/ test fixture with weak crypto
-parsers/                python_parser.py java_parser.py graph.py project.py cli.py   <- Week 2
-ai/ risk/ refactor/ frontend/   <- baaki team ke folders (Week 3+)
+cd frontend
+npm install
+npm run dev                     # http://localhost:5173
 ```
 
-## Safety built in
-- Sirf `https://github.com/owner/repo` URLs allowed (no file://, no other hosts)
-- Shallow clone (`--depth 1`), 120s timeout, git hooks disabled, no credential prompts
-- Cloned code kabhi execute nahi hota, sirf padha jaata hai
-- Zip-slip + zip-bomb protection, symlinks skip, 1 MB/file limit
-- `node_modules`, `.git`, `venv`, `build` etc. skip
+### Docker Compose (FastAPI + PostgreSQL + Redis + React/Nginx)
+```bash
+docker compose up --build
+```
 
-## Team handoff (Week 2)
-- **Ritesh:** `schemas/ingestion_output.schema.json` padho. `files[].path` under `local_path` -> Tree-sitter se parse karo.
-- **Shree:** `crypto_hints` sirf quick keyword hint hai, asli detection Phase 3 mein tumhara kaam hai.
-- **Shivam:** frontend `/projects` aur `/projects/{id}/files` consume kare. CORS `localhost:5173` ke liye on hai.
+---
 
-## Week 1 checklist
-- [x] Monorepo structure
-- [x] FastAPI + `/github` + `/upload` + `/projects`
-- [x] File filter + language detect + SHA256 + line count + crypto hints
-- [x] DB models (Project / Repository / File)
-- [x] Docker compose, CI, tests
-- [ ] Real GitHub repo pe live test (apni machine pe karna hai)
-- [ ] Alembic migrations (jab schema stable ho jaaye)
+## Core API Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/github`, `/upload`, `/local` | Ingest repository, inspect certs & dependencies |
+| `GET` | `/projects`, `/projects/{id}`, `/projects/{id}/files`, `/projects/{id}/certificates`, `/projects/{id}/dependencies` | Query ingested metadata |
+| `POST` | `/projects/{id}/parse` | Parse ASTs (Python, Java, C, C++, JS, TS), CFG/DFG, and persist Call Graph |
+| `GET` | `/projects/{id}/graph?format=json\|cypher` | Query Graph DB or export Neo4j Cypher |
+| `POST` | `/scan`, `/projects/{id}/analyze` | Run rule + AST (+ optional LLM) vulnerability detection & risk scoring |
+| `GET` | `/projects/{id}/risk`, `/risk`, `/history` | 5-factor quantum risk breakdown, heatmap, and audit timeline |
+| `POST` | `/projects/{id}/migration-impact`, `/refactor/`, `/projects/{id}/migrate`, `/migrate` | Migration roadmap, advisory guidance, unified diffs, PQC wrappers, & PR automation |
+| `POST` | `/projects/{id}/validate`, `/validate` | Syntax check, test execution, static re-scan, latency & memory benchmark |
+| `GET` | `/projects/{id}/report?format=pdf\|json`, `/report`, `/dashboard` | PDF/JSON audit reports and aggregate dashboard metrics |
+| `GET`/`POST` | `/users` | Team user/role registration |
+| `GET` | `/health` | Health check |

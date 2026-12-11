@@ -1,0 +1,790 @@
+
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Activity,
+  Bell,
+  Shield,
+  LayoutDashboard,
+  FolderGit2,
+  ScanSearch,
+  GitBranch,
+  Settings,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  FileCode2,
+  LockKeyhole,
+  ArrowUpRight,
+  Upload,
+} from 'lucide-react'
+
+import api from './services/api'
+import {
+  CallGraphPage,
+  MigrationPage,
+  SecurityScanPage,
+  SettingsPage,
+} from './components/WorkspacePages'
+import './App.css'
+
+const navigation = [
+  { label: 'Dashboard', icon: LayoutDashboard },
+  { label: 'Repositories', icon: FolderGit2 },
+  { label: 'Security Scan', icon: ScanSearch },
+  { label: 'Call Graph', icon: GitBranch },
+  { label: 'PQC Migration', icon: ShieldCheck },
+]
+
+const inputStyle = {
+  width: '100%',
+  padding: '12px 14px',
+  marginTop: 7,
+  border: '1px solid var(--border)',
+  borderRadius: 8,
+  background: 'var(--bg)',
+  color: 'var(--text)',
+  outline: 'none',
+}
+
+function App() {
+  const [activePage, setActivePage] = useState('Dashboard')
+  const [projects, setProjects] = useState([])
+  const [selectedProjectId, setSelectedProjectId] = useState(null)
+  const [dashboardStats, setDashboardStats] = useState(null)
+  const [auditHistory, setAuditHistory] = useState(null)
+  const [backendStatus, setBackendStatus] = useState('checking')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const fetchDashboardData = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const [healthResponse, projectsResponse, dashRes, histRes] = await Promise.all([
+        api.get('/health'),
+        api.get('/projects'),
+        api.get('/dashboard').catch(() => ({ data: null })),
+        api.get('/history').catch(() => ({ data: null })),
+      ])
+
+      setBackendStatus(
+        healthResponse.data?.status === 'ok' ? 'online' : 'offline',
+      )
+
+      const list = Array.isArray(projectsResponse.data) ? projectsResponse.data : []
+      setProjects(list)
+      setSelectedProjectId((prev) => prev || (list.length > 0 ? list[0].id : null))
+      setDashboardStats(dashRes.data)
+      setAuditHistory(histRes.data)
+    } catch (err) {
+      setBackendStatus('offline')
+      setError(
+        err.response?.data?.detail ||
+          'Unable to connect to the Quantum Shield API.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void fetchDashboardData()
+  }, [fetchDashboardData])
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">
+            <Shield size={22} />
+          </div>
+
+          <div className="brand-copy">
+            <div className="brand-name">QUANTUM SHIELD</div>
+            <div className="brand-subtitle">Security Intelligence</div>
+          </div>
+        </div>
+
+        <div className="nav-label">WORKSPACE</div>
+
+        <nav className="nav-list">
+          {navigation.map(({ label, icon: Icon }) => (
+            <button
+              key={label}
+              className={`nav-item ${activePage === label ? 'active' : ''}`}
+              onClick={() => setActivePage(label)}
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="nav-label">PREFERENCES</div>
+
+        <button
+          className={`nav-item ${activePage === 'Settings' ? 'active' : ''}`}
+          onClick={() => setActivePage('Settings')}
+        >
+          <Settings size={18} />
+          <span>Settings</span>
+        </button>
+
+        <div className="sidebar-bottom">
+          <div className="system-card">
+            <div className="system-indicator">
+              <span
+                className="status-dot"
+                style={{
+                  background:
+                    backendStatus === 'online'
+                      ? 'var(--green)'
+                      : backendStatus === 'checking'
+                        ? 'var(--yellow)'
+                        : 'var(--red)',
+                }}
+              />
+              API {backendStatus}
+            </div>
+
+            <p className="system-caption">
+              Quantum Shield backend connection
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <div className="breadcrumb">
+            Workspace / <strong>{activePage}</strong>
+          </div>
+
+          <div className="topbar-right">
+            <button
+              className="icon-button"
+              title="Refresh dashboard"
+              onClick={fetchDashboardData}
+              disabled={loading}
+            >
+              <RefreshCw size={16} />
+            </button>
+
+            <button className="icon-button" title="Notifications">
+              <Bell size={17} />
+            </button>
+
+            <div className="avatar">QS</div>
+          </div>
+        </header>
+
+        {activePage === 'Dashboard' ? (
+          <Dashboard
+            projects={projects}
+            dashboardStats={dashboardStats}
+            auditHistory={auditHistory}
+            loading={loading}
+            error={error}
+            backendStatus={backendStatus}
+            setActivePage={setActivePage}
+          />
+        ) : activePage === 'Repositories' ? (
+          <RepositoriesPage
+            projects={projects}
+            loading={loading}
+            refreshProjects={fetchDashboardData}
+          />
+        ) : activePage === 'Security Scan' ? (
+          <SecurityScanPage
+            projects={projects}
+            selectedProjectId={selectedProjectId}
+            setSelectedProjectId={setSelectedProjectId}
+          />
+        ) : activePage === 'Call Graph' ? (
+          <CallGraphPage
+            projects={projects}
+            selectedProjectId={selectedProjectId}
+            setSelectedProjectId={setSelectedProjectId}
+          />
+        ) : activePage === 'PQC Migration' ? (
+          <MigrationPage
+            projects={projects}
+            selectedProjectId={selectedProjectId}
+            setSelectedProjectId={setSelectedProjectId}
+          />
+        ) : (
+          <SettingsPage />
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Dashboard({
+  projects,
+  dashboardStats,
+  auditHistory,
+  loading,
+  error,
+  backendStatus,
+  setActivePage,
+}) {
+  const avgReadiness = dashboardStats ? dashboardStats.average_readiness_score : '—'
+  const totalVulns = dashboardStats ? dashboardStats.total_open_vulnerabilities : '—'
+  const totalMigrations = dashboardStats ? dashboardStats.total_migrations : '—'
+  const totalCerts = dashboardStats ? dashboardStats.total_vulnerable_certificates : 0
+
+  return (
+    <>
+      <section className="page-heading">
+        <div>
+          <div className="eyebrow">SECURITY OVERVIEW</div>
+          <h1>Dashboard</h1>
+          <p>
+            Monitor repositories, cryptographic risks and quantum readiness.
+          </p>
+        </div>
+
+        <button
+          className="primary-button"
+          onClick={() => setActivePage('Repositories')}
+        >
+          <Plus size={16} />
+          Manage Projects
+        </button>
+      </section>
+
+      {error && (
+        <div className="panel" style={{ marginBottom: 20 }}>
+          <div className="system-indicator" style={{ color: 'var(--red)' }}>
+            <Activity size={16} />
+            Backend connection unavailable
+          </div>
+          <p className="system-caption">{error}</p>
+        </div>
+      )}
+
+      <section className="metrics-grid">
+        <MetricCard
+          label="Total Projects"
+          value={loading ? '...' : projects.length}
+          note={`API ${backendStatus}`}
+          icon={FolderGit2}
+          color="var(--cyan)"
+        />
+
+        <MetricCard
+          label="Quantum Readiness"
+          value={loading ? '...' : avgReadiness}
+          note="Mean readiness score (0–100)"
+          icon={Activity}
+          color="var(--green)"
+        />
+
+        <MetricCard
+          label="Applied / Planned Migrations"
+          value={loading ? '...' : totalMigrations}
+          note={`Vulnerable certs: ${totalCerts}`}
+          icon={FileCode2}
+          color="var(--purple)"
+        />
+
+        <MetricCard
+          label="Open Vulnerabilities"
+          value={loading ? '...' : totalVulns}
+          note="Across analyzed repositories"
+          icon={LockKeyhole}
+          color="var(--red)"
+        />
+      </section>
+
+      <section className="content-grid">
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Project Overview</h2>
+              <p className="panel-subtitle">
+                Repositories registered with Quantum Shield
+              </p>
+            </div>
+
+            <span className="tag tag-cyan">
+              {projects.length} PROJECTS
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="empty-state">Loading projects...</div>
+          ) : projects.length === 0 ? (
+            <div className="empty-state">
+              No projects found. Add a repository to get started.
+            </div>
+          ) : (
+            <div className="activity-list">
+              {projects.slice(0, 5).map((project) => (
+                <div className="activity-row" key={project.id}>
+                  <div className="activity-symbol">
+                    <FolderGit2 size={17} />
+                  </div>
+
+                  <div className="activity-main">
+                    <strong>{project.name}</strong>
+                    <span>
+                      {project.repositories?.length || 0} repositories
+                    </span>
+                  </div>
+
+                  <span className="tag tag-green">REGISTERED</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Quantum Readiness</h2>
+              <p className="panel-subtitle">
+                Post-quantum migration workspace
+              </p>
+            </div>
+            <ShieldCheck size={19} color="var(--cyan)" />
+          </div>
+
+          <div className="risk-score">
+            <div className="risk-ring">
+              <div className="risk-ring-content">
+                <strong>{avgReadiness}</strong>
+                <span>{dashboardStats?.projects?.[0]?.readiness_band?.toUpperCase() || 'SCORE'}</span>
+              </div>
+            </div>
+
+            <div className="risk-info">
+              <h3>{projects.length > 0 ? 'Posture Telemetry Active' : 'Awaiting analysis'}</h3>
+              <p>
+                {(auditHistory?.reports?.length || 0)} PDF/JSON audit reports · {(auditHistory?.validations?.length || 0)} validation runs recorded.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 15 }}>
+            <button
+              className="secondary-button"
+              onClick={() => setActivePage('Security Scan')}
+            >
+              Open Security Scan
+              <ArrowUpRight size={14} />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="panel activity-panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Analysis Modules</h2>
+            <p className="panel-subtitle">
+              Available project analysis capabilities
+            </p>
+          </div>
+        </div>
+
+        <div className="activity-list">
+          <ModuleRow
+            icon={ScanSearch}
+            title="Cryptographic Detection"
+            description="Identify cryptographic algorithms and potential security risks"
+          />
+
+          <ModuleRow
+            icon={GitBranch}
+            title="Code Structure Analysis"
+            description="Explore call graphs, control flow and data flow"
+          />
+
+          <ModuleRow
+            icon={ShieldCheck}
+            title="PQC Migration Impact"
+            description="Review affected files, functions and migration priorities"
+          />
+        </div>
+      </section>
+
+      <footer className="footer">
+        QUANTUM SHIELD · SECURITY INTELLIGENCE PLATFORM
+      </footer>
+    </>
+  )
+}
+
+function RepositoriesPage({ projects, loading, refreshProjects }) {
+  const [repoUrl, setRepoUrl] = useState('')
+  const [branch, setBranch] = useState('')
+  const [projectName, setProjectName] = useState('')
+  const [zipFile, setZipFile] = useState(null)
+  const [zipProjectName, setZipProjectName] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  const handleGithubSubmit = async (event) => {
+    event.preventDefault()
+    setSubmitting(true)
+    setMessage('')
+    setError('')
+
+    try {
+      const response = await api.post('/github', {
+        repo_url: repoUrl.trim(),
+        branch: branch.trim() || null,
+        project_name: projectName.trim() || null,
+      })
+
+      setMessage(
+        `Repository imported successfully! Repository ID: ${response.data.id}`,
+      )
+
+      setRepoUrl('')
+      setBranch('')
+      setProjectName('')
+
+      await refreshProjects()
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          'GitHub repository import failed. Please check the URL and try again.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleZipSubmit = async (event) => {
+    event.preventDefault()
+
+    if (!zipFile) {
+      setError('Please select a ZIP file first.')
+      return
+    }
+
+    setSubmitting(true)
+    setMessage('')
+    setError('')
+
+    try {
+      const formData = new FormData()
+      formData.append('file', zipFile)
+
+      const response = await api.post('/upload', formData, {
+        params: {
+          project_name: zipProjectName.trim() || undefined,
+        },
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      })
+
+      setMessage(
+        `ZIP repository imported successfully! Repository ID: ${response.data.id}`,
+      )
+
+      setZipFile(null)
+      setZipProjectName('')
+
+      await refreshProjects()
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          'ZIP upload failed. Please check the file and try again.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <section className="page-heading">
+        <div>
+          <div className="eyebrow">SOURCE CODE MANAGEMENT</div>
+          <h1>Repositories</h1>
+          <p>Import, organize and manage your source code projects.</p>
+        </div>
+
+        <button
+          className="secondary-button"
+          onClick={refreshProjects}
+          disabled={loading}
+        >
+          <RefreshCw size={15} />
+          Refresh
+        </button>
+      </section>
+
+      {message && (
+        <div
+          className="panel"
+          style={{
+            marginBottom: 20,
+            borderColor: 'var(--green)',
+            color: 'var(--green)',
+          }}
+        >
+          <div className="system-indicator">
+            <ShieldCheck size={17} />
+            {message}
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div
+          className="panel"
+          style={{
+            marginBottom: 20,
+            borderColor: 'var(--red)',
+            color: 'var(--red)',
+          }}
+        >
+          <div className="system-indicator">
+            <Activity size={17} />
+            {error}
+          </div>
+        </div>
+      )}
+
+      <section className="content-grid">
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Import from GitHub</h2>
+              <p className="panel-subtitle">
+                Clone a public GitHub repository
+              </p>
+            </div>
+            <GitBranch size={22} color="var(--cyan)" />
+          </div>
+
+          <form onSubmit={handleGithubSubmit}>
+            <label>
+              Repository URL *
+              <input
+                style={inputStyle}
+                type="url"
+                placeholder="https://github.com/owner/repository"
+                value={repoUrl}
+                onChange={(event) => setRepoUrl(event.target.value)}
+                required
+              />
+            </label>
+
+            <label style={{ display: 'block', marginTop: 18 }}>
+              Branch (optional)
+              <input
+                style={inputStyle}
+                type="text"
+                placeholder="main"
+                value={branch}
+                onChange={(event) => setBranch(event.target.value)}
+              />
+            </label>
+
+            <label style={{ display: 'block', marginTop: 18 }}>
+              Project Name (optional)
+              <input
+                style={inputStyle}
+                type="text"
+                placeholder="My Quantum Project"
+                value={projectName}
+                onChange={(event) => setProjectName(event.target.value)}
+              />
+            </label>
+
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={submitting}
+              style={{ marginTop: 22 }}
+            >
+              <GitBranch size={16} />
+              {submitting ? 'Importing...' : 'Import Repository'}
+            </button>
+          </form>
+        </div>
+
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Upload ZIP</h2>
+              <p className="panel-subtitle">
+                Import a local source code archive
+              </p>
+            </div>
+            <Upload size={21} color="var(--purple)" />
+          </div>
+
+          <form onSubmit={handleZipSubmit}>
+            <label>
+              ZIP Archive *
+              <input
+                style={inputStyle}
+                type="file"
+                accept=".zip,application/zip"
+                onChange={(event) =>
+                  setZipFile(event.target.files?.[0] || null)
+                }
+                required
+              />
+            </label>
+
+            {zipFile && (
+              <p className="system-caption" style={{ marginTop: 10 }}>
+                Selected: {zipFile.name}
+              </p>
+            )}
+
+            <label style={{ display: 'block', marginTop: 18 }}>
+              Project Name (optional)
+              <input
+                style={inputStyle}
+                type="text"
+                placeholder="My Uploaded Project"
+                value={zipProjectName}
+                onChange={(event) =>
+                  setZipProjectName(event.target.value)
+                }
+              />
+            </label>
+
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={submitting || !zipFile}
+              style={{ marginTop: 22 }}
+            >
+              <Upload size={16} />
+              {submitting ? 'Uploading...' : 'Upload Repository'}
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section className="panel activity-panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Registered Projects</h2>
+            <p className="panel-subtitle">
+              Projects stored in the Quantum Shield database
+            </p>
+          </div>
+
+          <span className="tag tag-cyan">
+            {projects.length} PROJECTS
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="empty-state">Loading projects...</div>
+        ) : projects.length === 0 ? (
+          <div className="empty-state">
+            No registered projects yet. Import a GitHub repository or upload
+            a ZIP archive.
+          </div>
+        ) : (
+          <div className="activity-list">
+            {projects.map((project) => (
+              <div
+                className="activity-row"
+                key={project.id}
+                style={{ alignItems: 'flex-start' }}
+              >
+                <div className="activity-symbol">
+                  <FolderGit2 size={18} />
+                </div>
+
+                <div className="activity-main">
+                  <strong>{project.name}</strong>
+
+                  <span>Project ID: {project.id}</span>
+
+                  {(project.repositories || []).map((repo) => (
+                    <div
+                      key={repo.id}
+                      style={{ marginTop: 10, fontSize: 12 }}
+                    >
+                      <div>
+                        <strong style={{ fontWeight: 500 }}>
+                          {repo.source}
+                        </strong>
+                      </div>
+
+                      <span>
+                        Repository #{repo.id}
+                        {repo.branch ? ` · Branch: ${repo.branch}` : ''}
+                      </span>
+
+                      {repo.commit_sha && (
+                        <span>
+                          Commit: {repo.commit_sha.slice(0, 10)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <span className="tag tag-green">REGISTERED</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <footer className="footer">
+        QUANTUM SHIELD · REPOSITORY MANAGEMENT
+      </footer>
+    </>
+  )
+}
+
+function MetricCard({ label, value, note, icon: Icon, color }) {
+  return (
+    <div className="metric-card">
+      <div className="metric-top">
+        <span className="metric-label">{label}</span>
+        <span
+          className="metric-icon"
+          style={{ color }}
+        >
+          <Icon size={17} />
+        </span>
+      </div>
+
+      <div className="metric-value">{value}</div>
+      <p className="metric-note">{note}</p>
+    </div>
+  )
+}
+
+function ModuleRow({ icon: Icon, title, description }) {
+  return (
+    <div className="activity-row">
+      <div className="activity-symbol">
+        <Icon size={17} />
+      </div>
+
+      <div className="activity-main">
+        <strong>{title}</strong>
+        <span>{description}</span>
+      </div>
+
+      <span className="tag tag-cyan">AVAILABLE</span>
+    </div>
+  )
+}
+
+export default App
+
+
+

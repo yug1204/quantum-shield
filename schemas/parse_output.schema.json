@@ -25,8 +25,8 @@
         "required": ["path", "language", "parser", "imports", "classes", "functions", "module_calls", "errors"],
         "properties": {
           "path": { "type": "string" },
-          "language": { "enum": ["python", "java"] },
-          "parser": { "enum": ["python-ast", "java-light", "n/a"] },
+          "language": { "enum": ["python", "java", "c", "cpp", "javascript", "typescript"] },
+          "parser": { "enum": ["python-ast", "java-light", "c-light", "cpp-light", "js-light", "ts-light", "n/a"] },
           "package": { "type": "string", "description": "Java only" },
           "imports": { "type": "array", "items": { "type": "object" } },
           "classes": {

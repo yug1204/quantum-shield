@@ -22,11 +22,28 @@ SOURCE_EXTENSIONS: dict[str, str] = {
 # crypto-relevant config / certificate files
 CONFIG_EXTENSIONS: dict[str, str] = {
     ".pem": "certificate", ".crt": "certificate", ".cer": "certificate",
+    ".der": "certificate", ".csr": "certificate", ".p7b": "certificate",
+    ".p12": "certificate", ".pfx": "certificate", ".jks": "certificate",
+    ".keystore": "certificate", ".truststore": "certificate",
     ".key": "key", ".pub": "key",
     ".yaml": "config", ".yml": "config", ".json": "config", ".toml": "config",
     ".properties": "config", ".conf": "config", ".cfg": "config", ".ini": "config",
     ".xml": "config", ".env": "config",
 }
+
+MANIFEST_NAMES = frozenset({
+    "pyproject.toml", "pipfile", "package.json", "pom.xml", "build.gradle", "build.gradle.kts",
+    "cmakelists.txt", "vcpkg.json", "conanfile.txt", "go.mod", "cargo.toml",
+})
+_REQUIREMENTS_RE = re.compile(r"^requirements[\w.-]*\.(txt|in)$", re.I)
+
+
+def is_dependency_manifest(path: str | Path) -> bool:
+    p = Path(path)
+    name = p.name.lower()
+    if name in MANIFEST_NAMES or _REQUIREMENTS_RE.match(name):
+        return True
+    return p.parent.name.lower() == "requirements" and p.suffix.lower() in {".txt", ".in"}
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "venv", ".venv", "env", "__pycache__",
@@ -68,6 +85,8 @@ def classify(path: Path) -> tuple[str, str] | None:
     ext = path.suffix.lower()
     if ext in SOURCE_EXTENSIONS:
         return SOURCE_EXTENSIONS[ext], "source"
+    if is_dependency_manifest(path):
+        return ext.lstrip(".") or path.name.lower(), "manifest"
     if ext in CONFIG_EXTENSIONS:
         kind = CONFIG_EXTENSIONS[ext]
         return ext.lstrip("."), kind
