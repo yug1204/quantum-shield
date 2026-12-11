@@ -5,7 +5,10 @@ from dataclasses import dataclass
 import difflib
 from pathlib import Path, PurePosixPath
 import re
+import tempfile
 from typing import Iterable, Mapping
+
+from ..ai.detector import CryptoDetector, SourceFile
 
 @dataclass
 class RefactorAdvice:
@@ -270,6 +273,7 @@ def plan_and_apply_migrations(
             by_file.setdefault(fp, []).append(f)
 
     migrations: list[dict] = []
+    corrected_files: list[dict] = []
     modified_files = 0
     wrapper_files: list[str] = []
     needs_py_wrapper = False
@@ -317,6 +321,7 @@ def plan_and_apply_migrations(
             if prepend_imports:
                 new_lines = prepend_imports + new_lines
 
+        corrected_text = "".join(new_lines)
         diff = "".join(
             difflib.unified_diff(
                 orig_lines,
@@ -329,8 +334,16 @@ def plan_and_apply_migrations(
             if m["file_path"] == rel_path:
                 m["patch_diff"] = diff
 
+        corrected_files.append({
+            "file_path": rel_path,
+            "original_code": original,
+            "corrected_code": corrected_text,
+            "patch_diff": diff,
+            "is_wrapper": False,
+        })
+
         if apply and file_changed:
-            target.write_text("".join(new_lines), encoding="utf-8")
+            target.write_text(corrected_text, encoding="utf-8")
             modified_files += 1
 
     if migrations:
@@ -348,6 +361,13 @@ def plan_and_apply_migrations(
                     if wrapper_rel not in created_set:
                         created_set.add(wrapper_rel)
                         wrapper_files.append(wrapper_rel)
+                        corrected_files.append({
+                            "file_path": wrapper_rel,
+                            "original_code": "",
+                            "corrected_code": wrapper_body,
+                            "patch_diff": "",
+                            "is_wrapper": True,
+                        })
                         if apply:
                             wrapper_abs = (root / wrapper_rel).resolve()
                             if root in wrapper_abs.parents or wrapper_abs.parent == root:
@@ -357,4 +377,47 @@ def plan_and_apply_migrations(
         "files_modified": modified_files,
         "wrapper_files_created": wrapper_files,
         "migrations": migrations,
+        "corrected_files": corrected_files,
+    }
+
+
+def fix_code_snippet(*, path: str, language: str, content: str) -> dict:
+    """Detect vulnerabilities in a code snippet and generate corrected code + diffs."""
+    clean_name = PurePosixPath(path.replace("\\", "/")).name or "snippet.py"
+    detector = CryptoDetector()
+    findings = detector.scan_files([SourceFile(path=clean_name, content=content, language=language)])
+
+    if not findings:
+        return {
+            "path": clean_name,
+            "language": language,
+            "total_findings": 0,
+            "findings": [],
+            "original_code": content,
+            "corrected_code": content,
+            "patch_diff": "",
+            "wrapper_files": [],
+        }
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        target = root / clean_name
+        target.write_text(content, encoding="utf-8")
+        plan = plan_and_apply_migrations(
+            repo_root=root,
+            findings=[f.to_dict() for f in findings],
+            apply=False,
+        )
+
+    main_file = next((c for c in plan["corrected_files"] if not c["is_wrapper"]), None)
+    wrappers = [c for c in plan["corrected_files"] if c["is_wrapper"]]
+    return {
+        "path": clean_name,
+        "language": language,
+        "total_findings": len(findings),
+        "findings": [f.to_dict() for f in findings],
+        "original_code": content,
+        "corrected_code": main_file["corrected_code"] if main_file else content,
+        "patch_diff": main_file["patch_diff"] if main_file else "",
+        "wrapper_files": wrappers,
     }

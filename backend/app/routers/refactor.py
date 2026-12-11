@@ -1,4 +1,4 @@
-"""Phase 5 endpoints: POST /refactor/, POST /projects/{id}/migrate, POST /migrate, GET /projects/{id}/migrations."""
+"""Phase 5 endpoints: /refactor/, /refactor/fix-code, /projects/{id}/migrate, /projects/{id}/github/send."""
 from __future__ import annotations
 
 from dataclasses import asdict
@@ -12,13 +12,22 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..models import MigrationHistory, Project, Vulnerability
-from ..refactor.refactor_engine import build_refactor_advice, plan_and_apply_migrations
+from ..refactor.refactor_engine import (
+    build_refactor_advice,
+    fix_code_snippet,
+    plan_and_apply_migrations,
+)
 from ..refactor.refactor_schemas import (
+    FixSnippetRequest,
+    FixSnippetResponse,
+    GitHubSendRequest,
+    GitHubSendResponse,
     MigrateRequest,
     MigrateResponse,
     RefactorRequest,
     RefactorResponse,
 )
+from ..services.github_publish import GitHubPublishError, send_to_github
 
 router = APIRouter(tags=["PQC Refactoring"])
 
@@ -35,6 +44,14 @@ def generate_refactor_advice(request: RefactorRequest):
             item["requires_manual_review"] for item in recommendations
         ),
         recommendations=recommendations,
+    )
+
+
+@router.post("/refactor/fix-code", response_model=FixSnippetResponse)
+def fix_snippet_endpoint(req: FixSnippetRequest):
+    """Detect vulnerabilities in pasted source code and return corrected code + unified diff."""
+    return FixSnippetResponse(
+        **fix_code_snippet(path=req.path, language=req.language, content=req.content)
     )
 
 
@@ -169,6 +186,7 @@ def _run_migration(project_id: int, req: MigrateRequest, db: Session) -> Migrate
         pr_url=pr_url,
         pr_payload=pr_payload,
         migrations=plan["migrations"],
+        corrected_files=plan["corrected_files"],
     )
 
 
@@ -182,6 +200,91 @@ def migrate_root(req: MigrateRequest, db: Session = Depends(get_db)):
     if not req.project_id:
         raise HTTPException(status_code=422, detail="project_id is required.")
     return _run_migration(req.project_id, req, db)
+
+
+@router.post("/projects/{project_id}/github/send", response_model=GitHubSendResponse)
+def send_project_fix_to_github(
+    project_id: int,
+    req: GitHubSendRequest,
+    db: Session = Depends(get_db),
+):
+    """Push corrected code as a GitHub Pull Request or report it via a GitHub Issue."""
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if not project.repositories:
+        raise HTTPException(status_code=400, detail="Project has no repositories.")
+
+    repo = project.repositories[0]
+    target_url = (req.repo_url or "").strip() or (
+        repo.source if repo.source.startswith("https://github.com/") else ""
+    )
+    if not target_url:
+        raise HTTPException(
+            status_code=400,
+            detail="Please provide a target GitHub repository URL (https://github.com/owner/repo).",
+        )
+
+    vulns = db.scalars(select(Vulnerability).where(Vulnerability.project_id == project_id)).all()
+    if not vulns:
+        raise HTTPException(
+            status_code=400,
+            detail="No vulnerabilities found for this project yet. Run Analyze first.",
+        )
+
+    repo_root = Path(repo.local_path)
+    if not repo_root.is_dir():
+        raise HTTPException(status_code=410, detail="Repository files unavailable on server.")
+
+    finding_dicts = [
+        {
+            "file_path": v.file_path,
+            "line_number": v.line_number,
+            "rule_id": v.rule_id,
+            "algorithm": v.algorithm,
+            "severity": v.severity,
+            "suggested_pqc": v.suggested_pqc,
+        }
+        for v in vulns
+    ]
+    plan = plan_and_apply_migrations(
+        repo_root=repo_root,
+        findings=finding_dicts,
+        apply=False,
+    )
+
+    try:
+        res = send_to_github(
+            project_id=project_id,
+            project_name=project.name,
+            repo_url=target_url,
+            github_token=req.github_token,
+            action=req.action,
+            findings=finding_dicts,
+            corrected_files=plan["corrected_files"],
+            base_branch=req.base_branch,
+            title=req.title,
+        )
+    except GitHubPublishError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    recorded_status = "pr_opened" if req.action == "pr" else "issue_opened"
+    for m in plan["migrations"]:
+        db.add(
+            MigrationHistory(
+                project_id=project_id,
+                file_path=m["file_path"],
+                old_crypto=m["old_crypto"],
+                new_crypto=m["new_crypto"],
+                status=recorded_status,
+                patch_diff=m["patch_diff"],
+                pr_url=res["url"],
+                notes=res["message"],
+            )
+        )
+    db.commit()
+
+    return GitHubSendResponse(project_id=project_id, **res)
 
 
 @router.get("/projects/{project_id}/migrations")

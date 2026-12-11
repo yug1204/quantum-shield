@@ -9,11 +9,14 @@ import {
 } from 'recharts'
 import {
   CheckCircle2,
+  Copy,
   Download,
+  ExternalLink,
   FileCode2,
   GitBranch,
   Play,
   ScanSearch,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Terminal,
@@ -384,7 +387,82 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
   const [impact, setImpact] = useState(null)
   const [migration, setMigration] = useState(null)
   const [validation, setValidation] = useState(null)
+  const [codeTab, setCodeTab] = useState('corrected')
+  const [copiedPath, setCopiedPath] = useState('')
   const [error, setError] = useState('')
+
+  // Send to GitHub (PR or Issue) state
+  const selectedProject = projects.find((p) => p.id === selectedProjectId)
+  const defaultGithubUrl = (selectedProject?.repositories?.[0]?.source || '').startsWith('https://github.com/')
+    ? selectedProject.repositories[0].source
+    : ''
+  const [ghUrl, setGhUrl] = useState('')
+  const [ghAction, setGhAction] = useState('pr')
+  const [ghBranch, setGhBranch] = useState('main')
+  const [ghToken, setGhToken] = useState('')
+  const [ghTitle, setGhTitle] = useState('')
+  const [ghSending, setGhSending] = useState(false)
+  const [ghResult, setGhResult] = useState(null)
+
+  // Instant Code Snippet Fixer state
+  const [snippetLang, setSnippetLang] = useState('python')
+  const [snippetCode, setSnippetCode] = useState(
+    'import hashlib\nfrom Crypto.PublicKey import RSA\n\ndef make_key():\n    return RSA.generate(2048)\n\ndef hash_pw(pw):\n    return hashlib.md5(pw.encode()).hexdigest()\n',
+  )
+  const [snippetFix, setSnippetFix] = useState(null)
+  const [fixingSnippet, setFixingSnippet] = useState(false)
+
+  const copyText = async (label, text) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedPath(label)
+      setTimeout(() => setCopiedPath(''), 2000)
+    } catch {
+      // Clipboard API unavailable in non-secure context
+    }
+  }
+
+  const runSnippetFix = async (e) => {
+    e.preventDefault()
+    setFixingSnippet(true)
+    setError('')
+    const extMap = { python: 'snippet.py', java: 'Snippet.java', c: 'snippet.c', javascript: 'snippet.js' }
+    try {
+      const res = await api.post('/refactor/fix-code', {
+        path: extMap[snippetLang] || 'snippet.py',
+        language: snippetLang,
+        content: snippetCode,
+      })
+      setSnippetFix(res.data)
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Snippet analysis failed.')
+    } finally {
+      setFixingSnippet(false)
+    }
+  }
+
+  const handleSendToGitHub = async (e) => {
+    e.preventDefault()
+    if (!selectedProjectId) return
+    setGhSending(true)
+    setError('')
+    setGhResult(null)
+    try {
+      const res = await api.post(`/projects/${selectedProjectId}/github/send`, {
+        action: ghAction,
+        repo_url: (ghUrl || defaultGithubUrl).trim() || null,
+        github_token: ghToken.trim(),
+        base_branch: ghBranch.trim() || 'main',
+        title: ghTitle.trim() || null,
+      })
+      setGhResult(res.data)
+      onWorkspaceUpdated?.()
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to publish to GitHub.')
+    } finally {
+      setGhSending(false)
+    }
+  }
 
   const runImpact = async () => {
     if (!selectedProjectId) return
@@ -503,14 +581,28 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
         </section>
       )}
 
-      <section className="panel">
+      <section className="panel" style={{ marginBottom: 18 }}>
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Generated PQC Patches & Unified Diffs</h2>
+            <h2 className="panel-title">Generated Corrected Code & Unified Diffs</h2>
             <p className="panel-subtitle">
               {migration ? `${migration.migrations.length} patch actions (${migration.applied ? 'applied' : 'dry-run'})` : 'Run Preview Diff or Apply PQC Refactor'}
             </p>
           </div>
+          {migration && (
+            <div style={{ display: 'flex', gap: 6 }}>
+              {['corrected', 'diff', 'original'].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  className={codeTab === tab ? 'primary-button' : 'secondary-button'}
+                  onClick={() => setCodeTab(tab)}
+                >
+                  {tab === 'corrected' ? 'Corrected Code' : tab === 'diff' ? 'Unified Diff' : 'Original'}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {!migration ? (
           <div className="empty-state">
@@ -523,22 +615,157 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
           </div>
         ) : (
           <div className="activity-list">
-            {migration.migrations.map((m, idx) => (
-              <div className="activity-row" key={`${m.file_path}-${idx}`} style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong>{m.file_path} · {m.old_crypto} → {m.new_crypto}</strong>
-                  <span className="tag tag-green">{m.status.toUpperCase()}</span>
+            {(migration.corrected_files || []).map((cf) => (
+              <div className="activity-row" key={cf.file_path} style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <strong>{cf.file_path} {cf.is_wrapper ? '(PQC Wrapper Module)' : ''}</strong>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => copyText(cf.file_path, cf.corrected_code)}
+                    >
+                      <Copy size={13} />
+                      {copiedPath === cf.file_path ? 'Copied!' : 'Copy Fix'}
+                    </button>
+                    <span className="tag tag-green">{cf.is_wrapper ? 'WRAPPER' : 'FIXED'}</span>
+                  </div>
                 </div>
-                <span style={{ fontSize: 12, marginTop: 4 }}>{m.notes}</span>
-                {m.patch_diff && (
-                  <pre style={{ marginTop: 8, padding: 10, background: 'var(--bg)', borderRadius: 8, fontSize: 11, overflow: 'auto', color: 'var(--cyan)' }}>
-                    {m.patch_diff}
-                  </pre>
-                )}
+                <pre style={{ marginTop: 8, padding: 12, background: 'var(--bg)', borderRadius: 8, fontSize: 11, overflow: 'auto', color: codeTab === 'original' ? 'var(--red)' : 'var(--cyan)', maxHeight: 320 }}>
+                  {codeTab === 'diff'
+                    ? (cf.patch_diff || cf.corrected_code)
+                    : codeTab === 'original'
+                      ? (cf.original_code || '// New wrapper file')
+                      : cf.corrected_code}
+                </pre>
               </div>
             ))}
           </div>
         )}
+      </section>
+
+      <section className="content-grid" style={{ marginBottom: 18 }}>
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Send Vulnerability & Fix to GitHub</h2>
+              <p className="panel-subtitle">Open a Pull Request with corrected code or report a GitHub Issue on the target repo</p>
+            </div>
+            <Send size={19} color="var(--cyan)" />
+          </div>
+          <form onSubmit={handleSendToGitHub}>
+            <label>
+              Target GitHub Repository URL *
+              <input
+                style={fieldStyle}
+                type="url"
+                placeholder="https://github.com/owner/repo"
+                value={ghUrl || defaultGithubUrl}
+                onChange={(e) => setGhUrl(e.target.value)}
+                required
+              />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
+              <label>
+                Request Type
+                <select style={fieldStyle} value={ghAction} onChange={(e) => setGhAction(e.target.value)}>
+                  <option value="pr">Open Pull Request (Push Fix)</option>
+                  <option value="issue">Create GitHub Issue (Report Problem + Fix)</option>
+                </select>
+              </label>
+              <label>
+                Base Branch
+                <input style={fieldStyle} value={ghBranch} onChange={(e) => setGhBranch(e.target.value)} />
+              </label>
+            </div>
+            <label style={{ display: 'block', marginTop: 12 }}>
+              Title (optional)
+              <input
+                style={fieldStyle}
+                placeholder="Quantum Shield: PQC Vulnerability Report & Fix"
+                value={ghTitle}
+                onChange={(e) => setGhTitle(e.target.value)}
+              />
+            </label>
+            <label style={{ display: 'block', marginTop: 12 }}>
+              GitHub Personal Access Token (PAT) *
+              <input
+                style={fieldStyle}
+                type="password"
+                placeholder="ghp_... (used for this request only, not stored)"
+                value={ghToken}
+                onChange={(e) => setGhToken(e.target.value)}
+                required
+              />
+            </label>
+            {ghResult && (
+              <div className="panel" style={{ marginTop: 12, borderColor: 'var(--green)' }}>
+                <strong style={{ color: 'var(--green)' }}>{ghResult.message}</strong>
+                <div style={{ marginTop: 6 }}>
+                  <a href={ghResult.url} target="_blank" rel="noreferrer" style={{ color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    Open on GitHub <ExternalLink size={14} />
+                  </a>
+                </div>
+              </div>
+            )}
+            <button className="primary-button" type="submit" disabled={ghSending || !selectedProjectId} style={{ marginTop: 14 }}>
+              <Send size={15} />
+              {ghSending ? 'Sending to GitHub...' : ghAction === 'pr' ? 'Push Fix & Open Pull Request' : 'Send Vulnerability Issue to GitHub'}
+            </button>
+          </form>
+        </div>
+
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Instant Code Fixer</h2>
+              <p className="panel-subtitle">Paste any vulnerable snippet to find issues and get corrected code immediately</p>
+            </div>
+            <Wrench size={19} color="var(--purple)" />
+          </div>
+          <form onSubmit={runSnippetFix}>
+            <label>
+              Language
+              <select style={fieldStyle} value={snippetLang} onChange={(e) => setSnippetLang(e.target.value)}>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="c">C</option>
+                <option value="javascript">JavaScript</option>
+              </select>
+            </label>
+            <label style={{ display: 'block', marginTop: 10 }}>
+              Source Code
+              <textarea
+                style={{ ...fieldStyle, minHeight: 130, fontFamily: 'monospace', fontSize: 12 }}
+                value={snippetCode}
+                onChange={(e) => setSnippetCode(e.target.value)}
+                required
+              />
+            </label>
+            <button className="primary-button" type="submit" disabled={fixingSnippet} style={{ marginTop: 12 }}>
+              <ScanSearch size={15} />
+              {fixingSnippet ? 'Fixing...' : 'Find Vulnerabilities & Fix'}
+            </button>
+          </form>
+          {snippetFix && (
+            <div style={{ marginTop: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <strong>Corrected Code ({snippetFix.total_findings} vulnerabilities fixed)</strong>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => copyText('snippet', snippetFix.corrected_code)}
+                >
+                  <Copy size={13} />
+                  {copiedPath === 'snippet' ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+              <pre style={{ padding: 10, background: 'var(--bg)', borderRadius: 8, fontSize: 11, overflow: 'auto', color: 'var(--green)', maxHeight: 220 }}>
+                {snippetFix.corrected_code}
+              </pre>
+            </div>
+          )}
+        </div>
       </section>
       <footer className="footer">
         QUANTUM SHIELD · PQC MIGRATION & VALIDATION
