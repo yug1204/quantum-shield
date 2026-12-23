@@ -43,6 +43,9 @@ npm run dev                     # http://localhost:5173
 docker compose up --build
 ```
 
+### Deployment (Vercel + Render)
+See [DEPLOY.md](DEPLOY.md) for step-by-step instructions to deploy the frontend on Vercel and the FastAPI backend + PostgreSQL database on Render using `render.yaml`.
+
 ---
 
 ## Core API Endpoints

@@ -1,13 +1,16 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # SQLite for quick local dev; docker-compose overrides this with PostgreSQL.
+    # SQLite for quick local dev; docker-compose / Render overrides this with PostgreSQL.
     database_url: str = "sqlite:///./quantum_shield.db"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost"
+    cors_origin_regex: str | None = None
     repos_dir: Path = Path("data/repos")
     reports_dir: Path = Path("data/reports")
     max_upload_mb: int = 50
@@ -23,6 +26,16 @@ class Settings(BaseSettings):
     neo4j_url: str | None = None
     neo4j_user: str = "neo4j"
     neo4j_password: str = "neo4j"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                return "postgresql+psycopg2://" + value[len("postgres://") :]
+            if value.startswith("postgresql://"):
+                return "postgresql+psycopg2://" + value[len("postgresql://") :]
+        return value
 
 
 settings = Settings()
