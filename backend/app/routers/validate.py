@@ -28,6 +28,11 @@ def _execute_validation(project_id: int, run_tests: bool, db: Session) -> dict:
         raise HTTPException(status_code=400, detail="Project has no repositories.")
 
     repo = project.repositories[0]
+    if repo.source.startswith("website:"):
+        raise HTTPException(
+            status_code=400,
+            detail="This project is a website target. Re-scan it from the Website Scanner tab.",
+        )
     root = Path(repo.local_path)
     if not root.is_dir():
         raise HTTPException(status_code=410, detail="Repository files unavailable on server.")

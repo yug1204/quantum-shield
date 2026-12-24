@@ -44,6 +44,11 @@ def analyze_project(
     total_bytes = 0
 
     for repo in project.repositories:
+        if repo.source.startswith("website:"):
+            raise HTTPException(
+                status_code=400,
+                detail="This project is a website target. Re-scan it from the Website Scanner tab.",
+            )
         root = Path(repo.local_path).resolve()
 
         if not root.is_dir():

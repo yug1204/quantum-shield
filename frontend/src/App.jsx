@@ -24,6 +24,7 @@ import {
   ArrowUpRight,
   Upload,
   Sparkles,
+  Globe,
 } from 'lucide-react'
 
 import api from './services/api'
@@ -36,11 +37,13 @@ import {
   SettingsPage,
 } from './components/WorkspacePages'
 import { AdvancedToolsPage } from './components/AdvancedToolsPage'
+import { WebsiteScannerPage } from './components/WebsiteScannerPage'
 import './App.css'
 
 const navigation = [
   { label: 'Dashboard', icon: LayoutDashboard },
   { label: 'Repositories', icon: FolderGit2 },
+  { label: 'Website Scanner', icon: Globe },
   { label: 'Security Scan', icon: ScanSearch },
   { label: 'Call Graph', icon: GitBranch },
   { label: 'PQC Migration', icon: ShieldCheck },
@@ -61,6 +64,7 @@ const inputStyle = {
 const PAGE_SLUGS = {
   Dashboard: 'dashboard',
   Repositories: 'repositories',
+  'Website Scanner': 'website-scanner',
   'Security Scan': 'security-scan',
   'Call Graph': 'call-graph',
   'PQC Migration': 'pqc-migration',
@@ -314,6 +318,8 @@ function App() {
               navigateTo('Security Scan')
             }}
           />
+        ) : activePage === 'Website Scanner' ? (
+          <WebsiteScannerPage onWorkspaceUpdated={fetchDashboardData} />
         ) : activePage === 'Security Scan' ? (
           <SecurityScanPage
             projects={projects}
@@ -373,13 +379,22 @@ function Dashboard({
           </p>
         </div>
 
-        <button
-          className="primary-button"
-          onClick={() => setActivePage('Repositories')}
-        >
-          <Plus size={16} />
-          Manage Projects
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            className="secondary-button"
+            onClick={() => setActivePage('Website Scanner')}
+          >
+            <Globe size={16} />
+            Scan Website
+          </button>
+          <button
+            className="primary-button"
+            onClick={() => setActivePage('Repositories')}
+          >
+            <Plus size={16} />
+            Manage Projects
+          </button>
+        </div>
       </section>
 
       {error && (
@@ -420,7 +435,7 @@ function Dashboard({
           <div className="eyebrow">NIST FIPS 203 / 204 / 205 READINESS</div>
           <h2 style={{ fontSize: 20, marginBottom: 6 }}>Post-Quantum Cryptography Command Center</h2>
           <p style={{ color: 'var(--muted)', fontSize: 12, lineHeight: 1.5 }}>
-            Scan multi-language repositories, X.509 certificates, and dependencies, score quantum exposure, and generate validated PQC refactors.
+            Scan GitHub repositories, ZIP archives, and live websites for classical crypto, TLS/PQC gaps, headers, and cookie risks, and generate validated fixes.
           </p>
         </div>
       </section>

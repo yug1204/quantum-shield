@@ -141,7 +141,13 @@ def _run_migration(project_id: int, req: MigrateRequest, db: Session) -> Migrate
         for v in vulns
     ]
 
-    repo_root = Path(project.repositories[0].local_path)
+    repo = project.repositories[0]
+    if repo.source.startswith("website:"):
+        raise HTTPException(
+            status_code=400,
+            detail="This project is a website target. Re-scan it from the Website Scanner tab.",
+        )
+    repo_root = Path(repo.local_path)
     if not repo_root.is_dir():
         raise HTTPException(status_code=410, detail="Repository files unavailable on server.")
 
@@ -233,6 +239,11 @@ def send_project_fix_to_github(
         )
 
     repo_root = Path(repo.local_path)
+    if repo.source.startswith("website:"):
+        raise HTTPException(
+            status_code=400,
+            detail="This project is a website target. Re-scan it from the Website Scanner tab.",
+        )
     if not repo_root.is_dir():
         raise HTTPException(status_code=410, detail="Repository files unavailable on server.")
 

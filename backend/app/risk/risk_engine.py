@@ -38,6 +38,28 @@ _QUANTUM_IMPACT_BY_RULE: dict[str, float] = {
     "QS007": 65.0,   # AES-ECB
     "QS008": 60.0,   # Non-CSPRNG
     "QS005": 45.0,   # MD5/SHA-1 (Grover / classical collisions)
+    # Website passive scan rules
+    "WEB001": 100.0,  # Unencrypted HTTP
+    "WEB002": 95.0,   # Obsolete TLS protocol
+    "WEB003": 95.0,   # Classical TLS KEX (HNDL)
+    "WEB004": 100.0,  # Quantum-vulnerable TLS cert
+    "WEB005": 90.0,   # Weak MD5/SHA-1 cert signature hash
+    "WEB006": 85.0,   # TLS handshake / verification failure
+    "WEB010": 45.0,   # HSTS missing/weak
+    "WEB011": 35.0,   # CSP missing
+    "WEB012": 30.0,   # CSP permissive
+    "WEB013": 25.0,   # X-Frame-Options missing
+    "WEB014": 20.0,   # X-Content-Type-Options missing
+    "WEB015": 20.0,   # Referrer-Policy missing
+    "WEB016": 15.0,   # Permissions-Policy missing
+    "WEB017": 15.0,   # COOP missing
+    "WEB018": 15.0,   # Server/tech header disclosure
+    "WEB020": 45.0,   # Cookie missing Secure
+    "WEB021": 30.0,   # Cookie missing HttpOnly
+    "WEB022": 20.0,   # Cookie missing SameSite
+    "WEB030": 45.0,   # Mixed content
+    "WEB031": 30.0,   # Missing SRI
+    "WEB032": 45.0,   # Insecure HTTP form
 }
 
 _MIGRATION_COST_BY_RULE: dict[str, float] = {
@@ -51,6 +73,28 @@ _MIGRATION_COST_BY_RULE: dict[str, float] = {
     "QS007": 40.0,
     "QS008": 25.0,
     "QS005": 30.0,
+    # Website passive scan rules
+    "WEB001": 40.0,
+    "WEB002": 50.0,
+    "WEB003": 55.0,
+    "WEB004": 65.0,
+    "WEB005": 40.0,
+    "WEB006": 45.0,
+    "WEB010": 15.0,
+    "WEB011": 35.0,
+    "WEB012": 30.0,
+    "WEB013": 15.0,
+    "WEB014": 10.0,
+    "WEB015": 10.0,
+    "WEB016": 15.0,
+    "WEB017": 15.0,
+    "WEB018": 10.0,
+    "WEB020": 15.0,
+    "WEB021": 15.0,
+    "WEB022": 15.0,
+    "WEB030": 25.0,
+    "WEB031": 20.0,
+    "WEB032": 20.0,
 }
 
 

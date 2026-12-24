@@ -77,6 +77,11 @@ def parse_project_endpoint(project_id: int, db: Session = Depends(get_db)):
 
     results = []
     for repo in project.repositories:
+        if repo.source.startswith("website:"):
+            raise HTTPException(
+                status_code=400,
+                detail="This project is a website target. Re-scan it from the Website Scanner tab.",
+            )
         root = Path(repo.local_path)
         if not root.is_dir():
             raise HTTPException(

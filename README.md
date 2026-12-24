@@ -53,6 +53,8 @@ See [DEPLOY.md](DEPLOY.md) for step-by-step instructions to deploy the frontend 
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/github`, `/upload`, `/local` | Ingest repository, inspect certs & dependencies |
+| `POST` | `/website/scan` | Passive defensive website vulnerability & PQC scan (TLS/PQC, headers, cookies, mixed content, SRI, inline/same-origin JS crypto) |
+| `GET` | `/website/scans` | List saved website scans and scores |
 | `GET` | `/projects`, `/projects/{id}`, `/projects/{id}/files`, `/projects/{id}/certificates`, `/projects/{id}/dependencies` | Query ingested metadata |
 | `POST` | `/projects/{id}/parse` | Parse ASTs (Python, Java, C, C++, JS, TS), CFG/DFG, and persist Call Graph |
 | `GET` | `/projects/{id}/graph?format=json\|cypher` | Query Graph DB or export Neo4j Cypher |
