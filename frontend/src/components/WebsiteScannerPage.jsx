@@ -12,17 +12,6 @@ import {
 } from 'lucide-react'
 import api from '../services/api'
 
-const fieldStyle = {
-  width: '100%',
-  padding: '11px 13px',
-  marginTop: 6,
-  border: '1px solid var(--border)',
-  borderRadius: 8,
-  background: 'var(--bg)',
-  color: 'var(--text)',
-  outline: 'none',
-}
-
 function severityTagClass(sev) {
   const s = (sev || '').toLowerCase()
   if (s === 'critical' || s === 'high') return 'tag-red'
@@ -163,15 +152,17 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
               Read-only passive audit (no active exploit payloads). Protected against private/internal IP targets.
             </p>
           </div>
-          <Globe size={21} color="var(--cyan)" />
+          <div className="panel-icon-badge">
+            <Globe size={20} color="var(--cyan)" />
+          </div>
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 12 }}>
-            <label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 14 }}>
+            <label className="qs-label">
               Website URL *
               <input
-                style={fieldStyle}
+                className="qs-field"
                 type="text"
                 placeholder="https://example.com"
                 value={url}
@@ -179,10 +170,10 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                 required
               />
             </label>
-            <label>
+            <label className="qs-label">
               Project Name (optional)
               <input
-                style={fieldStyle}
+                className="qs-field"
                 type="text"
                 placeholder="My Production Site"
                 value={projectName}
@@ -191,8 +182,8 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
             </label>
           </div>
 
-          <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}>
+          <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', alignItems: 'center', marginTop: 15 }}>
+            <label className="qs-checkbox-label">
               <input
                 type="checkbox"
                 checked={saveAsProject}
@@ -200,7 +191,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
               />
               Save to Dashboard & PDF Reports
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}>
+            <label className="qs-checkbox-label">
               <input
                 type="checkbox"
                 checked={scanScripts}
@@ -210,7 +201,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
             </label>
           </div>
 
-          <button className="primary-button" type="submit" disabled={scanning || !url.trim()} style={{ marginTop: 16 }}>
+          <button className="primary-button" type="submit" disabled={scanning || !url.trim()} style={{ marginTop: 18 }}>
             <Globe size={16} />
             {scanning ? 'Scanning Website...' : 'Scan Website'}
           </button>
@@ -218,47 +209,56 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
       </section>
 
       {error && (
-        <div className="panel" style={{ marginBottom: 18, borderColor: 'var(--red)', color: 'var(--red)' }}>
-          {error}
+        <div className="alert-banner alert-error">
+          <ShieldAlert size={18} />
+          <span>{error}</span>
         </div>
       )}
 
       {result && (
         <>
           <section className="metrics-grid" style={{ marginBottom: 18 }}>
-            <div className="metric-card">
+            <div className="metric-card" style={{ '--card-accent': gradeColor(result.grade) }}>
               <div className="metric-top">
                 <span className="metric-label">Security Grade</span>
-                <ShieldCheck size={17} color={gradeColor(result.grade)} />
+                <span className="metric-icon" style={{ color: gradeColor(result.grade) }}>
+                  <ShieldCheck size={18} />
+                </span>
               </div>
               <div className="metric-value" style={{ color: gradeColor(result.grade) }}>{result.grade}</div>
               <p className="metric-note">Score: {result.security_score} / 100 · HTTP {result.http_status}</p>
             </div>
 
-            <div className="metric-card">
+            <div className="metric-card" style={{ '--card-accent': 'var(--cyan)' }}>
               <div className="metric-top">
                 <span className="metric-label">Quantum Readiness</span>
-                <LockKeyhole size={17} color="var(--cyan)" />
+                <span className="metric-icon" style={{ color: 'var(--cyan)' }}>
+                  <LockKeyhole size={18} />
+                </span>
               </div>
               <div className="metric-value">{result.quantum_readiness_score}</div>
               <p className="metric-note">Band: {result.readiness_band} (Risk {result.risk_score}/100)</p>
             </div>
 
-            <div className="metric-card">
+            <div className="metric-card" style={{ '--card-accent': 'var(--red)' }}>
               <div className="metric-top">
                 <span className="metric-label">Vulnerabilities</span>
-                <ShieldAlert size={17} color="var(--red)" />
+                <span className="metric-icon" style={{ color: 'var(--red)', background: 'rgba(251, 113, 133, 0.12)' }}>
+                  <ShieldAlert size={18} />
+                </span>
               </div>
               <div className="metric-value">{result.total_findings}</div>
               <p className="metric-note">{highOrCritCount} critical/high findings</p>
             </div>
 
-            <div className="metric-card">
+            <div className="metric-card" style={{ '--card-accent': 'var(--purple)' }}>
               <div className="metric-top">
                 <span className="metric-label">TLS & Certificate</span>
-                <Globe size={17} color="var(--purple)" />
+                <span className="metric-icon" style={{ color: 'var(--purple)', background: 'rgba(167, 139, 250, 0.12)' }}>
+                  <Globe size={18} />
+                </span>
               </div>
-              <div className="metric-value" style={{ fontSize: 22 }}>
+              <div className="metric-value" style={{ fontSize: 24 }}>
                 {result.tls ? result.tls.tls_version : 'HTTP Only'}
               </div>
               <p className="metric-note">
@@ -278,7 +278,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                   Inline JS scanned: {result.html_audit?.inline_scripts_scanned ?? 0} · External JS scanned: {result.html_audit?.external_scripts_scanned ?? 0}
                 </p>
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="action-bar">
                 {result.project_id && (
                   <>
                     <button type="button" className="secondary-button" onClick={() => downloadPdf(result.project_id)}>
@@ -294,7 +294,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+            <div className="segmented-tabs" style={{ marginBottom: 18 }}>
               {[
                 ['findings', `Findings (${result.total_findings})`],
                 ['headers', 'Security Headers & Cookies'],
@@ -304,7 +304,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                 <button
                   key={id}
                   type="button"
-                  className={activeTab === id ? 'primary-button' : 'secondary-button'}
+                  className={`seg-tab ${activeTab === id ? 'active' : ''}`}
                   onClick={() => setActiveTab(id)}
                 >
                   {label}
@@ -320,14 +320,19 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                   {result.findings.map((f) => (
                     <div className="activity-row" key={f.fingerprint} style={{ alignItems: 'flex-start' }}>
                       <div className="activity-main">
-                        <strong>[{f.severity.toUpperCase()}] {f.rule_id} · {f.title}</strong>
-                        <span>{f.category} · {f.file_path}{f.line_number > 1 ? `:${f.line_number}` : ''}</span>
-                        <span style={{ display: 'block', marginTop: 4, color: 'var(--cyan)' }}>Evidence: {f.evidence}</span>
-                        <span style={{ display: 'block', marginTop: 2 }}>{f.explanation}</span>
-                        <span style={{ display: 'block', marginTop: 2, color: 'var(--green)' }}>Fix: {f.recommendation}</span>
-                        <span style={{ display: 'block', marginTop: 2 }}>PQC Guidance: {f.suggested_pqc}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                          <span className={`tag ${severityTagClass(f.severity)}`}>{f.severity.toUpperCase()}</span>
+                          <strong>{f.rule_id} · {f.title}</strong>
+                        </div>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                          {f.category} · {f.file_path}{f.line_number > 1 ? `:${f.line_number}` : ''}
+                        </span>
+                        <code className="evidence-chip">{f.evidence}</code>
+                        <span style={{ marginTop: 6 }}>{f.explanation}</span>
+                        <span style={{ marginTop: 4, color: 'var(--green)' }}>Fix: {f.recommendation}</span>
+                        <span style={{ marginTop: 2 }}>PQC Guidance: {f.suggested_pqc}</span>
                       </div>
-                      <span className={`tag ${severityTagClass(f.severity)}`}>{f.algorithm}</span>
+                      <span className="tag tag-purple">{f.algorithm}</span>
                     </div>
                   ))}
                 </div>
@@ -335,15 +340,17 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
             )}
 
             {activeTab === 'headers' && (
-              <div className="content-grid">
+              <div className="content-grid-equal">
                 <div>
-                  <h3 style={{ fontSize: 13, marginBottom: 10 }}>HTTP Security Headers</h3>
+                  <h3 style={{ fontSize: 13.5, marginBottom: 12, color: '#f4f8ff' }}>HTTP Security Headers</h3>
                   <div className="activity-list">
                     {(result.headers_audit || []).map((h) => (
                       <div className="activity-row" key={h.header}>
                         <div className="activity-main">
                           <strong>{h.header}</strong>
-                          <span>{h.value || h.note}</span>
+                          <span style={{ fontFamily: h.value ? 'var(--font-mono)' : 'inherit', fontSize: 11.5 }}>
+                            {h.value || h.note}
+                          </span>
                         </div>
                         <span className={`tag ${h.status === 'pass' ? 'tag-green' : h.status === 'warn' ? 'tag-yellow' : 'tag-red'}`}>
                           {h.status.toUpperCase()}
@@ -354,7 +361,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                 </div>
 
                 <div>
-                  <h3 style={{ fontSize: 13, marginBottom: 10 }}>Cookies & HTML Checks</h3>
+                  <h3 style={{ fontSize: 13.5, marginBottom: 12, color: '#f4f8ff' }}>Cookies & HTML Checks</h3>
                   <div className="activity-list" style={{ marginBottom: 14 }}>
                     {(result.cookies_audit || []).length === 0 ? (
                       <div className="empty-state">No Set-Cookie headers returned.</div>
@@ -362,7 +369,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                       result.cookies_audit.map((c, idx) => (
                         <div className="activity-row" key={`${c.name}-${idx}`}>
                           <div className="activity-main">
-                            <strong>{c.name}</strong>
+                            <strong style={{ fontFamily: 'var(--font-mono)' }}>{c.name}</strong>
                             <span>Secure: {c.secure ? 'Yes' : 'No'} · HttpOnly: {c.httponly ? 'Yes' : 'No'} · SameSite: {c.samesite || 'None'}</span>
                           </div>
                           <span className={`tag ${c.status === 'pass' ? 'tag-green' : c.status === 'warn' ? 'tag-yellow' : 'tag-red'}`}>
@@ -396,7 +403,10 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
               ) : (
                 <div className="activity-list">
                   <div className="activity-row">
-                    <div className="activity-main"><strong>Protocol & Cipher Suite</strong><span>{result.tls.tls_version} · {result.tls.cipher_suite} ({result.tls.cipher_bits} bits)</span></div>
+                    <div className="activity-main">
+                      <strong>Protocol & Cipher Suite</strong>
+                      <span style={{ fontFamily: 'var(--font-mono)' }}>{result.tls.tls_version} · {result.tls.cipher_suite} ({result.tls.cipher_bits} bits)</span>
+                    </div>
                     <span className={`tag ${result.tls.hybrid_pqc_kex ? 'tag-green' : 'tag-red'}`}>
                       {result.tls.hybrid_pqc_kex ? 'HYBRID PQC KEX' : 'CLASSICAL KEX'}
                     </span>
@@ -412,7 +422,10 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                     </span>
                   </div>
                   <div className="activity-row">
-                    <div className="activity-main"><strong>Expiry & SHA-256 Fingerprint</strong><span>{result.tls.certificate.expires_in_days} days left · {result.tls.certificate.fingerprint_sha256}</span></div>
+                    <div className="activity-main">
+                      <strong>Expiry & SHA-256 Fingerprint</strong>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>{result.tls.certificate.expires_in_days} days left · {result.tls.certificate.fingerprint_sha256}</span>
+                    </div>
                   </div>
                 </div>
               )
@@ -421,7 +434,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
             {activeTab === 'fixes' && (
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="segmented-tabs">
                     {[
                       ['nginx', 'Nginx'],
                       ['vercel_json', 'Vercel (vercel.json)'],
@@ -430,10 +443,10 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                       <button
                         key={key}
                         type="button"
-                        className={snippetKind === key ? 'primary-button' : 'secondary-button'}
+                        className={`seg-tab ${snippetKind === key ? 'active' : ''}`}
                         onClick={() => setSnippetKind(key)}
                       >
-                        <Wrench size={14} />
+                        <Wrench size={13} />
                         {label}
                       </button>
                     ))}
@@ -447,9 +460,13 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                     {copiedKey === snippetKind ? 'Copied!' : 'Copy Config'}
                   </button>
                 </div>
-                <pre style={{ margin: 0, padding: 14, borderRadius: 8, background: 'var(--bg)', color: 'var(--green)', fontSize: 12, overflow: 'auto', maxHeight: 340 }}>
-                  {snippetValue}
-                </pre>
+                <div className="code-window">
+                  <div className="code-window-bar">
+                    <span className="code-dots"><i /><i /><i /></span>
+                    <span>{snippetKind === 'nginx' ? 'nginx.conf' : snippetKind === 'vercel_json' ? 'vercel.json' : 'middleware.py'}</span>
+                  </div>
+                  <pre className="code-pre" style={{ color: '#6ee7b7' }}>{snippetValue}</pre>
+                </div>
               </div>
             )}
           </section>
@@ -470,12 +487,17 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
         ) : (
           <div className="activity-list">
             {recentScans.map((s) => (
-              <div className="activity-row" key={s.project_id}>
+              <div className="activity-row" key={s.project_id} style={{ flexWrap: 'wrap' }}>
+                <div className="activity-symbol">
+                  <Globe size={18} />
+                </div>
                 <div className="activity-main">
                   <strong>{s.name}</strong>
-                  <span>{s.url} · Findings: {s.summary?.total_findings ?? 0} · Readiness: {s.readiness_score ?? '—'}</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                    {s.url} · Findings: {s.summary?.total_findings ?? 0} · Readiness: {s.readiness_score ?? '—'}
+                  </span>
                 </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div className="action-bar">
                   <span className={`tag ${gradeColor(s.summary?.grade) === 'var(--green)' ? 'tag-green' : gradeColor(s.summary?.grade) === 'var(--red)' ? 'tag-red' : 'tag-yellow'}`}>
                     GRADE {s.summary?.grade || '—'}
                   </span>
@@ -492,6 +514,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                     Re-scan
                   </button>
                   <button type="button" className="secondary-button" onClick={() => downloadPdf(s.project_id)}>
+                    <Download size={14} />
                     PDF
                   </button>
                 </div>

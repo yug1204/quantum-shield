@@ -8,12 +8,14 @@ import {
   YAxis,
 } from 'recharts'
 import {
+  Activity,
   CheckCircle2,
   Copy,
   Download,
   ExternalLink,
   FileCode2,
   GitBranch,
+  Layers,
   Play,
   ScanSearch,
   Send,
@@ -26,21 +28,26 @@ import {
 import api from '../services/api'
 import pqcMigrationGraphic from '../assets/qs-pqc-migration.svg'
 
-const fieldStyle = {
-  width: '100%',
-  padding: '10px 12px',
-  marginTop: 6,
-  border: '1px solid var(--border)',
-  borderRadius: 8,
-  background: 'var(--bg)',
-  color: 'var(--text)',
-  outline: 'none',
+const chartTooltipStyle = {
+  background: 'rgba(8, 14, 28, 0.96)',
+  border: '1px solid rgba(56, 217, 230, 0.32)',
+  borderRadius: 10,
+  color: '#eaf1fb',
+  fontSize: 12,
+  boxShadow: '0 12px 28px rgba(0, 0, 0, 0.6)',
+}
+
+function severityTagClass(sev) {
+  const s = (sev || '').toLowerCase()
+  if (s === 'critical' || s === 'high') return 'tag-red'
+  if (s === 'medium') return 'tag-yellow'
+  return 'tag-cyan'
 }
 
 function ProjectPicker({ projects, selectedId, onChange }) {
   return (
     <select
-      style={{ ...fieldStyle, maxWidth: 320, marginTop: 0 }}
+      className="qs-select qs-select-inline"
       value={selectedId || ''}
       onChange={(e) => onChange(Number(e.target.value))}
     >
@@ -51,6 +58,37 @@ function ProjectPicker({ projects, selectedId, onChange }) {
         </option>
       ))}
     </select>
+  )
+}
+
+function CodeWindow({ title, content, mode = 'code', accentColor }) {
+  const text = content || ''
+  return (
+    <div className="code-window">
+      <div className="code-window-bar">
+        <span className="code-dots">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>{title}</span>
+      </div>
+      <pre className="code-pre" style={accentColor ? { color: accentColor } : undefined}>
+        {mode === 'diff'
+          ? text.split('\n').map((line, i) => {
+              let cls = 'diff-line'
+              if (line.startsWith('+') && !line.startsWith('+++')) cls += ' diff-add'
+              else if (line.startsWith('-') && !line.startsWith('---')) cls += ' diff-del'
+              else if (line.startsWith('@@')) cls += ' diff-hunk'
+              return (
+                <span key={i} className={cls}>
+                  {line}
+                </span>
+              )
+            })
+          : text}
+      </pre>
+    </div>
   )
 }
 
@@ -118,7 +156,7 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
           <h1>Security Scan & Quantum Risk</h1>
           <p>Run hybrid AST + rule-based crypto detection and 5-factor quantum readiness scoring.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="action-bar">
           <ProjectPicker projects={projects} selectedId={selectedProjectId} onChange={setSelectedProjectId} />
           <button className="secondary-button" onClick={queueBackgroundJob} disabled={!selectedProjectId}>
             Queue Job
@@ -131,32 +169,50 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
       </section>
 
       {jobInfo && (
-        <div className="panel" style={{ marginBottom: 16 }}>
-          <strong>Async Job Queued:</strong> {jobInfo.job_id} ({jobInfo.backend}) · Status: {jobInfo.status}
+        <div className="alert-banner alert-info">
+          <Activity size={17} />
+          <span><strong>Async Job Queued:</strong> <code>{jobInfo.job_id}</code> ({jobInfo.backend}) · Status: {jobInfo.status}</span>
         </div>
       )}
 
-      {error && <div className="panel" style={{ marginBottom: 16, color: 'var(--red)' }}>{error}</div>}
+      {error && (
+        <div className="alert-banner alert-error">
+          <ShieldAlert size={17} />
+          <span>{error}</span>
+        </div>
+      )}
 
       {risk && (
         <section className="metrics-grid">
-          <div className="metric-card">
-            <div className="metric-top"><span className="metric-label">Readiness Score</span><ShieldCheck size={17} color="var(--cyan)" /></div>
-            <div className="metric-value">{risk.readiness_score}</div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--cyan)' }}>
+            <div className="metric-top">
+              <span className="metric-label">Readiness Score</span>
+              <span className="metric-icon" style={{ color: 'var(--cyan)' }}><ShieldCheck size={18} /></span>
+            </div>
+            <div className="metric-value" style={{ color: 'var(--cyan)' }}>{risk.readiness_score}</div>
             <p className="metric-note">Band: {risk.readiness_band} (Risk {risk.risk_score}/100)</p>
           </div>
-          <div className="metric-card">
-            <div className="metric-top"><span className="metric-label">Findings</span><ShieldAlert size={17} color="var(--red)" /></div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--red)' }}>
+            <div className="metric-top">
+              <span className="metric-label">Findings</span>
+              <span className="metric-icon" style={{ color: 'var(--red)', background: 'rgba(251, 113, 133, 0.12)' }}><ShieldAlert size={18} /></span>
+            </div>
             <div className="metric-value">{analysis.total_findings}</div>
             <p className="metric-note">Across {analysis.files_scanned} scanned files</p>
           </div>
-          <div className="metric-card">
-            <div className="metric-top"><span className="metric-label">Vulnerable Certs</span><FileCode2 size={17} color="var(--yellow)" /></div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--yellow)' }}>
+            <div className="metric-top">
+              <span className="metric-label">Vulnerable Certs</span>
+              <span className="metric-icon" style={{ color: 'var(--yellow)', background: 'rgba(251, 191, 36, 0.12)' }}><FileCode2 size={18} /></span>
+            </div>
             <div className="metric-value">{risk.vulnerable_certificates}</div>
             <p className="metric-note">Total certs/keys: {certs.length}</p>
           </div>
-          <div className="metric-card">
-            <div className="metric-top"><span className="metric-label">Crypto Deps</span><Terminal size={17} color="var(--purple)" /></div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--purple)' }}>
+            <div className="metric-top">
+              <span className="metric-label">Crypto Deps</span>
+              <span className="metric-icon" style={{ color: 'var(--purple)', background: 'rgba(167, 139, 250, 0.12)' }}><Terminal size={18} /></span>
+            </div>
             <div className="metric-value">{deps.length}</div>
             <p className="metric-note">Detected in manifests</p>
           </div>
@@ -171,13 +227,14 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
                 <h2 className="panel-title">5-Factor Risk Breakdown (QS-PQC-ME-102)</h2>
                 <p className="panel-subtitle">0.30·Severity + 0.20·Exposure + 0.20·Quantum + 0.15·Criticality + 0.15·Cost</p>
               </div>
+              <span className="tag tag-cyan">RISK {risk.risk_score}</span>
             </div>
-            <div style={{ width: '100%', height: 170, marginBottom: 12 }}>
+            <div style={{ width: '100%', height: 175, marginBottom: 14 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={factorChart}>
-                  <XAxis dataKey="factor" stroke="#92a0b5" fontSize={11} />
-                  <YAxis domain={[0, 100]} stroke="#92a0b5" fontSize={11} />
-                  <Tooltip />
+                  <XAxis dataKey="factor" stroke="#8294b0" fontSize={11} />
+                  <YAxis domain={[0, 100]} stroke="#8294b0" fontSize={11} />
+                  <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'rgba(56, 217, 230, 0.06)' }} />
                   <Bar dataKey="score" fill="#38d9e6" radius={[5, 5, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -193,11 +250,17 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
                 <div className="activity-row" key={label}>
                   <div className="activity-main">
                     <strong>{label}</strong>
-                    <div style={{ height: 6, background: 'rgba(255,255,255,0.08)', borderRadius: 4, marginTop: 6 }}>
-                      <div style={{ width: `${Math.min(100, val)}%`, height: '100%', background: val > 70 ? 'var(--red)' : val > 40 ? 'var(--yellow)' : 'var(--cyan)', borderRadius: 4 }} />
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${Math.min(100, val)}%`,
+                          background: val > 70 ? 'var(--red)' : val > 40 ? 'var(--yellow)' : 'var(--cyan)',
+                        }}
+                      />
                     </div>
                   </div>
-                  <span className="tag tag-cyan">{val}</span>
+                  <span className={`tag ${val > 70 ? 'tag-red' : val > 40 ? 'tag-yellow' : 'tag-cyan'}`}>{val}</span>
                 </div>
               ))}
             </div>
@@ -217,10 +280,12 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
                 {risk.file_heatmap.map((row) => (
                   <div className="activity-row" key={row.file_path}>
                     <div className="activity-main">
-                      <strong>{row.file_path}</strong>
+                      <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{row.file_path}</strong>
                       <span>{row.findings} findings · {(row.algorithms || []).join(', ')}</span>
                     </div>
-                    <span className="tag tag-cyan">{row.max_severity_score}</span>
+                    <span className={`tag ${row.max_severity_score >= 75 ? 'tag-red' : 'tag-yellow'}`}>
+                      SCORE {row.max_severity_score}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -235,6 +300,7 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
             <h2 className="panel-title">Detected Cryptographic Vulnerabilities</h2>
             <p className="panel-subtitle">Rule-based + AST call-graph findings with NIST PQC targets</p>
           </div>
+          {analysis && <span className="tag tag-cyan">{analysis.findings.length} FINDINGS</span>}
         </div>
         {!analysis ? (
           <div className="empty-state">Select a project and click &ldquo;Run Analyze&rdquo; to inspect vulnerabilities.</div>
@@ -245,12 +311,19 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
             {analysis.findings.map((f) => (
               <div className="activity-row" key={f.fingerprint} style={{ alignItems: 'flex-start' }}>
                 <div className="activity-main">
-                  <strong>[{f.severity.toUpperCase()}] {f.rule_id} · {f.title}</strong>
-                  <span>{f.file_path}:{f.line_number} · Source: {f.source || 'rule'}</span>
-                  <span style={{ display: 'block', marginTop: 4, color: 'var(--cyan)' }}>Evidence: {f.evidence}</span>
-                  <span style={{ display: 'block', marginTop: 2 }}>Suggested PQC: {f.suggested_pqc}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                    <span className={`tag ${severityTagClass(f.severity)}`}>{f.severity.toUpperCase()}</span>
+                    <strong>{f.rule_id} · {f.title}</strong>
+                  </div>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                    {f.file_path}:{f.line_number} · detector: {f.source || 'rule'}
+                  </span>
+                  <code className="evidence-chip">{f.evidence}</code>
+                  <span style={{ marginTop: 6, color: 'var(--green)' }}>
+                    Suggested PQC: {f.suggested_pqc}
+                  </span>
                 </div>
-                <span className="tag tag-green">{f.algorithm}</span>
+                <span className="tag tag-purple">{f.algorithm}</span>
               </div>
             ))}
           </div>
@@ -309,7 +382,7 @@ export function CallGraphPage({ projects, selectedProjectId, setSelectedProjectI
           <h1>AST & Graph Construction</h1>
           <p>Multi-language parser (Python, Java, C, C++, JS, TS), CFG/DFG, and Neo4j Cypher export.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="action-bar">
           <ProjectPicker projects={projects} selectedId={selectedProjectId} onChange={setSelectedProjectId} />
           <button className="secondary-button" onClick={syncNeo4j} disabled={!selectedProjectId}>
             Sync Neo4j
@@ -322,41 +395,68 @@ export function CallGraphPage({ projects, selectedProjectId, setSelectedProjectI
       </section>
 
       {syncResult && (
-        <div className="panel" style={{ marginBottom: 16 }}>
-          <strong>Neo4j Sync:</strong> {syncResult.synced ? 'Synced to Neo4j' : syncResult.reason} ({syncResult.node_count} nodes, {syncResult.edge_count} edges)
+        <div className="alert-banner alert-info">
+          <Layers size={17} />
+          <span><strong>Neo4j Sync:</strong> {syncResult.synced ? 'Synced to Neo4j' : syncResult.reason} ({syncResult.node_count} nodes, {syncResult.edge_count} edges)</span>
         </div>
       )}
 
-      {error && <div className="panel" style={{ marginBottom: 16, color: 'var(--red)' }}>{error}</div>}
+      {error && (
+        <div className="alert-banner alert-error">
+          <ShieldAlert size={17} />
+          <span>{error}</span>
+        </div>
+      )}
 
       {repo && (
         <section className="metrics-grid">
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">Files Parsed</span></div><div className="metric-value">{repo.summary.files_parsed}</div></div>
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">Functions (Nodes)</span></div><div className="metric-value">{repo.summary.functions}</div></div>
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">Calls (Edges)</span></div><div className="metric-value">{repo.summary.calls}</div></div>
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">CFG/DFG Files</span></div><div className="metric-value">{repo.summary.files_with_flow_graphs ?? 0}</div></div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--cyan)' }}>
+            <div className="metric-top"><span className="metric-label">Files Parsed</span><span className="metric-icon" style={{ color: 'var(--cyan)' }}><FileCode2 size={18} /></span></div>
+            <div className="metric-value">{repo.summary.files_parsed}</div>
+            <p className="metric-note">AST structures persisted</p>
+          </div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--green)' }}>
+            <div className="metric-top"><span className="metric-label">Functions (Nodes)</span><span className="metric-icon" style={{ color: 'var(--green)', background: 'rgba(54, 214, 160, 0.12)' }}><GitBranch size={18} /></span></div>
+            <div className="metric-value">{repo.summary.functions}</div>
+            <p className="metric-note">Callable graph vertices</p>
+          </div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--purple)' }}>
+            <div className="metric-top"><span className="metric-label">Calls (Edges)</span><span className="metric-icon" style={{ color: 'var(--purple)', background: 'rgba(167, 139, 250, 0.12)' }}><Activity size={18} /></span></div>
+            <div className="metric-value">{repo.summary.calls}</div>
+            <p className="metric-note">Resolved call invocations</p>
+          </div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--yellow)' }}>
+            <div className="metric-top"><span className="metric-label">CFG / DFG Files</span><span className="metric-icon" style={{ color: 'var(--yellow)', background: 'rgba(251, 191, 36, 0.12)' }}><Layers size={18} /></span></div>
+            <div className="metric-value">{repo.summary.files_with_flow_graphs ?? 0}</div>
+            <p className="metric-note">Control & data flow graphs</p>
+          </div>
         </section>
       )}
 
-      <section className="content-grid">
+      <section className="content-grid-equal">
         <div className="panel">
           <div className="panel-header">
             <div>
               <h2 className="panel-title">Call Graph Edges</h2>
               <p className="panel-subtitle">Caller functions mapped to resolved targets</p>
             </div>
+            {repo && <span className="tag tag-cyan">{(repo.call_graph?.edges || []).length} EDGES</span>}
           </div>
           {!repo ? (
             <div className="empty-state">Click &ldquo;Build AST & Graph&rdquo; to inspect call graph edges.</div>
           ) : (
-            <div className="activity-list">
-              {(repo.call_graph?.edges || []).slice(0, 25).map((e, i) => (
+            <div className="activity-list" style={{ maxHeight: 350, overflowY: 'auto' }}>
+              {(repo.call_graph?.edges || []).slice(0, 30).map((e, i) => (
                 <div className="activity-row" key={`${e.from}-${i}`}>
                   <div className="activity-main">
-                    <strong>{e.from}</strong>
-                    <span>→ {e.resolved || e.to} (line {e.line})</span>
+                    <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{e.from}</strong>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                      → {e.resolved || e.to} (line {e.line})
+                    </span>
                   </div>
-                  <span className="tag tag-cyan">{e.to_node ? 'INTERNAL' : 'LIBRARY'}</span>
+                  <span className={`tag ${e.to_node ? 'tag-green' : 'tag-purple'}`}>
+                    {e.to_node ? 'INTERNAL' : 'LIBRARY'}
+                  </span>
                 </div>
               ))}
             </div>
@@ -369,10 +469,12 @@ export function CallGraphPage({ projects, selectedProjectId, setSelectedProjectI
               <h2 className="panel-title">Neo4j Cypher Export</h2>
               <p className="panel-subtitle">Ready to import into Neo4j Graph DB</p>
             </div>
+            <span className="tag tag-purple">CYPHER</span>
           </div>
-          <pre style={{ margin: 0, maxHeight: 340, overflow: 'auto', fontSize: 12, color: 'var(--cyan)', whiteSpace: 'pre-wrap' }}>
-            {cypher || '// Run Build AST & Graph to generate Cypher statements.'}
-          </pre>
+          <CodeWindow
+            title="graph_export.cypher"
+            content={cypher || '// Run Build AST & Graph to generate Cypher statements.'}
+          />
         </div>
       </section>
       <footer className="footer">
@@ -391,7 +493,6 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
   const [copiedPath, setCopiedPath] = useState('')
   const [error, setError] = useState('')
 
-  // Send to GitHub (PR or Issue) state
   const selectedProject = projects.find((p) => p.id === selectedProjectId)
   const defaultGithubUrl = (selectedProject?.repositories?.[0]?.source || '').startsWith('https://github.com/')
     ? selectedProject.repositories[0].source
@@ -404,7 +505,6 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
   const [ghSending, setGhSending] = useState(false)
   const [ghResult, setGhResult] = useState(null)
 
-  // Instant Code Snippet Fixer state
   const [snippetLang, setSnippetLang] = useState('python')
   const [snippetCode, setSnippetCode] = useState(
     'import hashlib\nfrom Crypto.PublicKey import RSA\n\ndef make_key():\n    return RSA.generate(2048)\n\ndef hash_pw(pw):\n    return hashlib.md5(pw.encode()).hexdigest()\n',
@@ -418,7 +518,7 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
       setCopiedPath(label)
       setTimeout(() => setCopiedPath(''), 2000)
     } catch {
-      // Clipboard API unavailable in non-secure context
+      // Clipboard API unavailable
     }
   }
 
@@ -519,7 +619,7 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
           <h1>PQC Migration & Validation</h1>
           <p>Preview unified diffs, apply PQC wrappers, validate syntax/tests/benchmarks, and export PDF reports.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="action-bar">
           <ProjectPicker projects={projects} selectedId={selectedProjectId} onChange={setSelectedProjectId} />
           <button className="secondary-button" onClick={runImpact} disabled={busy || !selectedProjectId}>Impact</button>
           <button className="secondary-button" onClick={() => runMigrate(false)} disabled={busy || !selectedProjectId}>
@@ -537,14 +637,35 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
         </div>
       </section>
 
-      {error && <div className="panel" style={{ marginBottom: 16, color: 'var(--red)' }}>{error}</div>}
+      {error && (
+        <div className="alert-banner alert-error">
+          <ShieldAlert size={17} />
+          <span>{error}</span>
+        </div>
+      )}
 
       {validation && (
         <section className="metrics-grid" style={{ marginBottom: 18 }}>
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">Syntax Check</span></div><div className="metric-value">{validation.syntax_ok ? 'PASS' : 'FAIL'}</div><p className="metric-note">{validation.files_checked} files verified</p></div>
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">Tests Passed</span></div><div className="metric-value">{validation.tests_passed}</div><p className="metric-note">Failed: {validation.tests_failed}</p></div>
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">Findings Reduced</span></div><div className="metric-value">{validation.findings_before} → {validation.findings_after}</div><p className="metric-note">Resolved: {validation.findings_reduced_by}</p></div>
-          <div className="metric-card"><div className="metric-top"><span className="metric-label">Benchmark</span></div><div className="metric-value">{validation.benchmark_ms}ms</div><p className="metric-note">Peak memory: {validation.memory_kb} KB</p></div>
+          <div className="metric-card" style={{ '--card-accent': validation.syntax_ok ? 'var(--green)' : 'var(--red)' }}>
+            <div className="metric-top"><span className="metric-label">Syntax Check</span><span className="metric-icon" style={{ color: validation.syntax_ok ? 'var(--green)' : 'var(--red)' }}><CheckCircle2 size={18} /></span></div>
+            <div className="metric-value" style={{ color: validation.syntax_ok ? 'var(--green)' : 'var(--red)' }}>{validation.syntax_ok ? 'PASS' : 'FAIL'}</div>
+            <p className="metric-note">{validation.files_checked} files verified</p>
+          </div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--cyan)' }}>
+            <div className="metric-top"><span className="metric-label">Tests Passed</span><span className="metric-icon" style={{ color: 'var(--cyan)' }}><ShieldCheck size={18} /></span></div>
+            <div className="metric-value">{validation.tests_passed}</div>
+            <p className="metric-note">Failed: {validation.tests_failed}</p>
+          </div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--purple)' }}>
+            <div className="metric-top"><span className="metric-label">Findings Reduced</span><span className="metric-icon" style={{ color: 'var(--purple)' }}><Activity size={18} /></span></div>
+            <div className="metric-value">{validation.findings_before} → {validation.findings_after}</div>
+            <p className="metric-note">Resolved: {validation.findings_reduced_by}</p>
+          </div>
+          <div className="metric-card" style={{ '--card-accent': 'var(--yellow)' }}>
+            <div className="metric-top"><span className="metric-label">Benchmark</span><span className="metric-icon" style={{ color: 'var(--yellow)' }}><Terminal size={18} /></span></div>
+            <div className="metric-value">{validation.benchmark_ms}ms</div>
+            <p className="metric-note">Peak memory: {validation.memory_kb} KB</p>
+          </div>
         </section>
       )}
 
@@ -557,15 +678,16 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
                 Affected files: {impact.summary?.affected_file_count ?? 0} · Total findings: {impact.summary?.total_findings ?? 0}
               </p>
             </div>
+            <span className="tag tag-cyan">IMPACT</span>
           </div>
           <div className="activity-list">
             {(impact.files || []).map((f, i) => (
               <div className="activity-row" key={i}>
                 <div className="activity-main">
-                  <strong>{f.file_path}</strong>
+                  <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{f.file_path}</strong>
                   <span>{f.finding_count} findings · Callers impacted: {f.dependency_impact?.affected_caller_count ?? 0}</span>
                 </div>
-                <span className="tag tag-cyan">{f.migration_priority}</span>
+                <span className={`tag ${severityTagClass(f.migration_priority)}`}>{f.migration_priority.toUpperCase()}</span>
               </div>
             ))}
             {(impact.migration_roadmap || []).map((step) => (
@@ -582,7 +704,7 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
       )}
 
       <section className="panel" style={{ marginBottom: 18 }}>
-        <div className="panel-header">
+        <div className="panel-header" style={{ flexWrap: 'wrap' }}>
           <div>
             <h2 className="panel-title">Generated Corrected Code & Unified Diffs</h2>
             <p className="panel-subtitle">
@@ -590,15 +712,19 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
             </p>
           </div>
           {migration && (
-            <div style={{ display: 'flex', gap: 6 }}>
-              {['corrected', 'diff', 'original'].map((tab) => (
+            <div className="segmented-tabs">
+              {[
+                ['corrected', 'Corrected Code'],
+                ['diff', 'Unified Diff'],
+                ['original', 'Original'],
+              ].map(([tab, label]) => (
                 <button
                   key={tab}
                   type="button"
-                  className={codeTab === tab ? 'primary-button' : 'secondary-button'}
+                  className={`seg-tab ${codeTab === tab ? 'active' : ''}`}
                   onClick={() => setCodeTab(tab)}
                 >
-                  {tab === 'corrected' ? 'Corrected Code' : tab === 'diff' ? 'Unified Diff' : 'Original'}
+                  {label}
                 </button>
               ))}
             </div>
@@ -609,7 +735,7 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
             <img
               src={pqcMigrationGraphic}
               alt="Classical to NIST PQC migration pipeline"
-              style={{ width: '100%', maxWidth: 680, borderRadius: 12, marginBottom: 14 }}
+              style={{ width: '100%', maxWidth: 680, borderRadius: 12, marginBottom: 14, border: '1px solid var(--border)' }}
             />
             <div>No migration patches generated in this session yet.</div>
           </div>
@@ -617,9 +743,11 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
           <div className="activity-list">
             {(migration.corrected_files || []).map((cf) => (
               <div className="activity-row" key={cf.file_path} style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <strong>{cf.file_path} {cf.is_wrapper ? '(PQC Wrapper Module)' : ''}</strong>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>
+                    {cf.file_path} {cf.is_wrapper ? '· PQC Wrapper Module' : ''}
+                  </strong>
+                  <div className="action-bar">
                     <button
                       type="button"
                       className="secondary-button"
@@ -628,36 +756,45 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
                       <Copy size={13} />
                       {copiedPath === cf.file_path ? 'Copied!' : 'Copy Fix'}
                     </button>
-                    <span className="tag tag-green">{cf.is_wrapper ? 'WRAPPER' : 'FIXED'}</span>
+                    <span className={`tag ${cf.is_wrapper ? 'tag-purple' : 'tag-green'}`}>
+                      {cf.is_wrapper ? 'WRAPPER' : 'FIXED'}
+                    </span>
                   </div>
                 </div>
-                <pre style={{ marginTop: 8, padding: 12, background: 'var(--bg)', borderRadius: 8, fontSize: 11, overflow: 'auto', color: codeTab === 'original' ? 'var(--red)' : 'var(--cyan)', maxHeight: 320 }}>
-                  {codeTab === 'diff'
-                    ? (cf.patch_diff || cf.corrected_code)
-                    : codeTab === 'original'
-                      ? (cf.original_code || '// New wrapper file')
-                      : cf.corrected_code}
-                </pre>
+                <CodeWindow
+                  title={`${cf.file_path} (${codeTab})`}
+                  mode={codeTab === 'diff' && cf.patch_diff ? 'diff' : 'code'}
+                  accentColor={codeTab === 'original' ? 'var(--red)' : codeTab === 'corrected' ? '#9cf6df' : undefined}
+                  content={
+                    codeTab === 'diff'
+                      ? (cf.patch_diff || cf.corrected_code)
+                      : codeTab === 'original'
+                        ? (cf.original_code || '// New wrapper file')
+                        : cf.corrected_code
+                  }
+                />
               </div>
             ))}
           </div>
         )}
       </section>
 
-      <section className="content-grid" style={{ marginBottom: 18 }}>
+      <section className="content-grid-equal" style={{ marginBottom: 18 }}>
         <div className="panel">
           <div className="panel-header">
             <div>
               <h2 className="panel-title">Send Vulnerability & Fix to GitHub</h2>
               <p className="panel-subtitle">Open a Pull Request with corrected code or report a GitHub Issue on the target repo</p>
             </div>
-            <Send size={19} color="var(--cyan)" />
+            <div className="panel-icon-badge">
+              <Send size={18} color="var(--cyan)" />
+            </div>
           </div>
           <form onSubmit={handleSendToGitHub}>
-            <label>
+            <label className="qs-label">
               Target GitHub Repository URL *
               <input
-                style={fieldStyle}
+                className="qs-field"
                 type="url"
                 placeholder="https://github.com/owner/repo"
                 value={ghUrl || defaultGithubUrl}
@@ -665,32 +802,32 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
                 required
               />
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
-              <label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
+              <label className="qs-label">
                 Request Type
-                <select style={fieldStyle} value={ghAction} onChange={(e) => setGhAction(e.target.value)}>
+                <select className="qs-select" value={ghAction} onChange={(e) => setGhAction(e.target.value)}>
                   <option value="pr">Open Pull Request (Push Fix)</option>
                   <option value="issue">Create GitHub Issue (Report Problem + Fix)</option>
                 </select>
               </label>
-              <label>
+              <label className="qs-label">
                 Base Branch
-                <input style={fieldStyle} value={ghBranch} onChange={(e) => setGhBranch(e.target.value)} />
+                <input className="qs-field" value={ghBranch} onChange={(e) => setGhBranch(e.target.value)} />
               </label>
             </div>
-            <label style={{ display: 'block', marginTop: 12 }}>
+            <label className="qs-label" style={{ marginTop: 12 }}>
               Title (optional)
               <input
-                style={fieldStyle}
+                className="qs-field"
                 placeholder="Quantum Shield: PQC Vulnerability Report & Fix"
                 value={ghTitle}
                 onChange={(e) => setGhTitle(e.target.value)}
               />
             </label>
-            <label style={{ display: 'block', marginTop: 12 }}>
+            <label className="qs-label" style={{ marginTop: 12 }}>
               GitHub Personal Access Token (PAT) *
               <input
-                style={fieldStyle}
+                className="qs-field"
                 type="password"
                 placeholder="ghp_... (used for this request only, not stored)"
                 value={ghToken}
@@ -699,16 +836,14 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
               />
             </label>
             {ghResult && (
-              <div className="panel" style={{ marginTop: 12, borderColor: 'var(--green)' }}>
-                <strong style={{ color: 'var(--green)' }}>{ghResult.message}</strong>
-                <div style={{ marginTop: 6 }}>
-                  <a href={ghResult.url} target="_blank" rel="noreferrer" style={{ color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    Open on GitHub <ExternalLink size={14} />
-                  </a>
-                </div>
+              <div className="alert-banner alert-success" style={{ marginTop: 14, marginBottom: 0, flexDirection: 'column', alignItems: 'flex-start' }}>
+                <strong>{ghResult.message}</strong>
+                <a href={ghResult.url} target="_blank" rel="noreferrer" style={{ color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+                  Open on GitHub <ExternalLink size={14} />
+                </a>
               </div>
             )}
-            <button className="primary-button" type="submit" disabled={ghSending || !selectedProjectId} style={{ marginTop: 14 }}>
+            <button className="primary-button" type="submit" disabled={ghSending || !selectedProjectId} style={{ marginTop: 16 }}>
               <Send size={15} />
               {ghSending ? 'Sending to GitHub...' : ghAction === 'pr' ? 'Push Fix & Open Pull Request' : 'Send Vulnerability Issue to GitHub'}
             </button>
@@ -721,36 +856,39 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
               <h2 className="panel-title">Instant Code Fixer</h2>
               <p className="panel-subtitle">Paste any vulnerable snippet to find issues and get corrected code immediately</p>
             </div>
-            <Wrench size={19} color="var(--purple)" />
+            <div className="panel-icon-badge" style={{ borderColor: 'rgba(167, 139, 250, 0.3)', background: 'rgba(167, 139, 250, 0.1)' }}>
+              <Wrench size={18} color="var(--purple)" />
+            </div>
           </div>
           <form onSubmit={runSnippetFix}>
-            <label>
+            <label className="qs-label">
               Language
-              <select style={fieldStyle} value={snippetLang} onChange={(e) => setSnippetLang(e.target.value)}>
+              <select className="qs-select" value={snippetLang} onChange={(e) => setSnippetLang(e.target.value)}>
                 <option value="python">Python</option>
                 <option value="java">Java</option>
                 <option value="c">C</option>
                 <option value="javascript">JavaScript</option>
               </select>
             </label>
-            <label style={{ display: 'block', marginTop: 10 }}>
+            <label className="qs-label" style={{ marginTop: 12 }}>
               Source Code
               <textarea
-                style={{ ...fieldStyle, minHeight: 130, fontFamily: 'monospace', fontSize: 12 }}
+                className="qs-textarea"
+                style={{ minHeight: 140 }}
                 value={snippetCode}
                 onChange={(e) => setSnippetCode(e.target.value)}
                 required
               />
             </label>
-            <button className="primary-button" type="submit" disabled={fixingSnippet} style={{ marginTop: 12 }}>
+            <button className="primary-button" type="submit" disabled={fixingSnippet} style={{ marginTop: 14 }}>
               <ScanSearch size={15} />
               {fixingSnippet ? 'Fixing...' : 'Find Vulnerabilities & Fix'}
             </button>
           </form>
           {snippetFix && (
-            <div style={{ marginTop: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <strong>Corrected Code ({snippetFix.total_findings} vulnerabilities fixed)</strong>
+            <div style={{ marginTop: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <strong style={{ fontSize: 13 }}>Corrected Code ({snippetFix.total_findings} vulnerabilities fixed)</strong>
                 <button
                   type="button"
                   className="secondary-button"
@@ -760,9 +898,11 @@ export function MigrationPage({ projects, selectedProjectId, setSelectedProjectI
                   {copiedPath === 'snippet' ? 'Copied!' : 'Copy'}
                 </button>
               </div>
-              <pre style={{ padding: 10, background: 'var(--bg)', borderRadius: 8, fontSize: 11, overflow: 'auto', color: 'var(--green)', maxHeight: 220 }}>
-                {snippetFix.corrected_code}
-              </pre>
+              <CodeWindow
+                title={`${snippetFix.path} · PQC Remediated`}
+                content={snippetFix.corrected_code}
+                accentColor="#6ee7b7"
+              />
             </div>
           )}
         </div>
@@ -807,34 +947,53 @@ export function SettingsPage({ backendStatus = 'online' }) {
         </div>
       </section>
 
-      <section className="content-grid">
+      <section className="content-grid-equal">
         <div className="panel">
-          <div className="panel-header"><h2 className="panel-title">Add Team Member</h2></div>
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Add Team Member</h2>
+              <p className="panel-subtitle">Register analysts and security leads in this workspace</p>
+            </div>
+            <div className="panel-icon-badge">
+              <UserPlus size={18} color="var(--cyan)" />
+            </div>
+          </div>
           <form onSubmit={createUser}>
-            <label>Name<input style={fieldStyle} value={name} onChange={(e) => setName(e.target.value)} required /></label>
-            <label style={{ display: 'block', marginTop: 12 }}>Email<input style={fieldStyle} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-            <label style={{ display: 'block', marginTop: 12 }}>Role
-              <select style={fieldStyle} value={role} onChange={(e) => setRole(e.target.value)}>
+            <label className="qs-label">Name<input className="qs-field" placeholder="Ada Lovelace" value={name} onChange={(e) => setName(e.target.value)} required /></label>
+            <label className="qs-label" style={{ marginTop: 12 }}>Email<input className="qs-field" type="email" placeholder="ada@quantumshield.io" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+            <label className="qs-label" style={{ marginTop: 12 }}>Role
+              <select className="qs-select" value={role} onChange={(e) => setRole(e.target.value)}>
                 <option value="analyst">analyst</option>
                 <option value="lead">lead</option>
                 <option value="admin">admin</option>
               </select>
             </label>
-            {msg && <p className="system-caption" style={{ marginTop: 10 }}>{msg}</p>}
-            <button className="primary-button" type="submit" style={{ marginTop: 16 }}><UserPlus size={15} /> Create User</button>
+            {msg && <p className="system-caption" style={{ marginTop: 10, color: 'var(--cyan)' }}>{msg}</p>}
+            <button className="primary-button" type="submit" style={{ marginTop: 18 }}><UserPlus size={15} /> Create User</button>
           </form>
         </div>
 
         <div className="panel">
-          <div className="panel-header"><h2 className="panel-title">Registered Users ({users.length})</h2></div>
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Registered Users ({users.length})</h2>
+              <p className="panel-subtitle">Active workspace members & assigned permissions</p>
+            </div>
+            <span className="tag tag-cyan">{users.length} MEMBERS</span>
+          </div>
           {users.length === 0 ? (
             <div className="empty-state">No users created yet.</div>
           ) : (
             <div className="activity-list">
               {users.map((u) => (
                 <div className="activity-row" key={u.id}>
-                  <div className="activity-main"><strong>{u.name}</strong><span>{u.email}</span></div>
-                  <span className="tag tag-cyan">{u.role}</span>
+                  <div className="activity-main">
+                    <strong>{u.name}</strong>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>{u.email}</span>
+                  </div>
+                  <span className={`tag ${u.role === 'admin' ? 'tag-purple' : u.role === 'lead' ? 'tag-green' : 'tag-cyan'}`}>
+                    {u.role.toUpperCase()}
+                  </span>
                 </div>
               ))}
             </div>
@@ -848,16 +1007,22 @@ export function SettingsPage({ backendStatus = 'online' }) {
             <h2 className="panel-title">Backend API Configuration</h2>
             <p className="panel-subtitle">Active endpoint and health status for this Quantum Shield workspace</p>
           </div>
-          <span className="tag tag-green">{backendStatus.toUpperCase()}</span>
+          <span className={`tag ${backendStatus === 'online' ? 'tag-green' : 'tag-red'}`}>{backendStatus.toUpperCase()}</span>
         </div>
         <div className="activity-list">
           <div className="activity-row">
-            <div className="activity-main"><strong>API Base URL</strong><span>{api.defaults.baseURL}</span></div>
+            <div className="activity-main">
+              <strong>API Base URL</strong>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{api.defaults.baseURL}</span>
+            </div>
             <span className="tag tag-cyan">FASTAPI</span>
           </div>
           <div className="activity-row">
-            <div className="activity-main"><strong>Interactive API Docs</strong><span>{api.defaults.baseURL}/docs</span></div>
-            <span className="tag tag-cyan">OPENAPI</span>
+            <div className="activity-main">
+              <strong>Interactive API Docs</strong>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{api.defaults.baseURL}/docs</span>
+            </div>
+            <span className="tag tag-purple">OPENAPI</span>
           </div>
         </div>
       </section>

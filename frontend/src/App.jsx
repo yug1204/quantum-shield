@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Bar,
@@ -10,21 +9,22 @@ import {
 } from 'recharts'
 import {
   Activity,
+  ArrowUpRight,
   Bell,
-  LayoutDashboard,
+  FileCode2,
   FolderGit2,
-  ScanSearch,
   GitBranch,
-  Settings,
+  Globe,
+  LayoutDashboard,
+  LockKeyhole,
   Plus,
   RefreshCw,
+  ScanSearch,
+  Settings,
   ShieldCheck,
-  FileCode2,
-  LockKeyhole,
-  ArrowUpRight,
-  Upload,
   Sparkles,
-  Globe,
+  Trash2,
+  Upload,
 } from 'lucide-react'
 
 import api from './services/api'
@@ -50,15 +50,13 @@ const navigation = [
   { label: 'Advanced Tools', icon: Sparkles },
 ]
 
-const inputStyle = {
-  width: '100%',
-  padding: '12px 14px',
-  marginTop: 7,
-  border: '1px solid var(--border)',
-  borderRadius: 8,
-  background: 'var(--bg)',
-  color: 'var(--text)',
-  outline: 'none',
+const chartTooltipStyle = {
+  background: 'rgba(8, 14, 28, 0.96)',
+  border: '1px solid rgba(56, 217, 230, 0.32)',
+  borderRadius: 10,
+  color: '#eaf1fb',
+  fontSize: 12,
+  boxShadow: '0 12px 28px rgba(0, 0, 0, 0.6)',
 }
 
 const PAGE_SLUGS = {
@@ -163,6 +161,16 @@ function App() {
     }
   }, [applyDashboardPayload, loadDashboard])
 
+  const totalEvents =
+    (auditHistory?.risk_history?.length || 0) + (auditHistory?.migrations?.length || 0)
+
+  const statusColor =
+    backendStatus === 'online'
+      ? 'var(--green)'
+      : backendStatus === 'checking'
+        ? 'var(--yellow)'
+        : 'var(--red)'
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -173,7 +181,7 @@ function App() {
 
           <div className="brand-copy">
             <div className="brand-name">QUANTUM SHIELD</div>
-            <div className="brand-subtitle">Security Intelligence</div>
+            <div className="brand-subtitle">PQC Intelligence</div>
           </div>
         </div>
 
@@ -204,23 +212,24 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="system-card">
-            <div className="system-indicator">
-              <span
-                className="status-dot"
-                style={{
-                  background:
-                    backendStatus === 'online'
-                      ? 'var(--green)'
-                      : backendStatus === 'checking'
-                        ? 'var(--yellow)'
-                        : 'var(--red)',
-                }}
-              />
-              API {backendStatus}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div className="system-indicator" style={{ color: statusColor }}>
+                <span
+                  className="status-dot"
+                  style={{
+                    background: statusColor,
+                    boxShadow: `0 0 12px ${statusColor}`,
+                  }}
+                />
+                API {backendStatus}
+              </div>
+              <span className={`tag ${backendStatus === 'online' ? 'tag-green' : backendStatus === 'checking' ? 'tag-yellow' : 'tag-red'}`}>
+                {backendStatus.toUpperCase()}
+              </span>
             </div>
 
             <p className="system-caption">
-              Quantum Shield backend connection
+              Quantum Shield telemetry & PQC engine
             </p>
           </div>
         </div>
@@ -229,10 +238,17 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <div className="breadcrumb">
-            Workspace / <strong>{activePage}</strong>
+            <span>Workspace</span>
+            <span style={{ opacity: 0.45 }}>/</span>
+            <strong>{activePage}</strong>
           </div>
 
-          <div className="topbar-right" style={{ position: 'relative' }}>
+          <div className="topbar-right">
+            <span className="topbar-badge">
+              <ShieldCheck size={13} />
+              NIST PQC · FIPS 203 / 204
+            </span>
+
             <button
               className="icon-button"
               title="Refresh workspace"
@@ -248,6 +264,7 @@ function App() {
               onClick={() => setShowNotifications((prev) => !prev)}
             >
               <Bell size={17} />
+              {totalEvents > 0 && <span className="notif-badge-dot" />}
             </button>
 
             {showNotifications && (
@@ -255,28 +272,26 @@ function App() {
                 className="panel"
                 style={{
                   position: 'absolute',
-                  top: 46,
+                  top: 48,
                   right: 0,
-                  width: 320,
-                  zIndex: 30,
-                  padding: 14,
-                  boxShadow: '0 14px 32px rgba(0, 0, 0, 0.45)',
+                  width: 340,
+                  zIndex: 40,
+                  padding: 16,
+                  boxShadow: '0 20px 44px rgba(0, 0, 0, 0.75)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <strong style={{ fontSize: 13 }}>Recent Audit Activity</strong>
-                  <span className="tag tag-cyan">
-                    {(auditHistory?.risk_history?.length || 0) + (auditHistory?.migrations?.length || 0)} EVENTS
-                  </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <strong style={{ fontSize: 13.5 }}>Recent Audit Activity</strong>
+                  <span className="tag tag-cyan">{totalEvents} EVENTS</span>
                 </div>
-                {((auditHistory?.risk_history?.length || 0) + (auditHistory?.migrations?.length || 0)) === 0 ? (
+                {totalEvents === 0 ? (
                   <p className="system-caption">No scan, migration, or report events yet.</p>
                 ) : (
-                  <div className="activity-list" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                  <div className="activity-list" style={{ maxHeight: 240, overflowY: 'auto' }}>
                     {(auditHistory?.risk_history || []).slice(0, 4).map((r) => (
                       <div className="activity-row" key={`r-${r.id}`}>
                         <div className="activity-main">
-                          <strong>Project #{r.project_id} Risk: {r.risk_score}</strong>
+                          <strong>Project #{r.project_id} · Risk {r.risk_score}</strong>
                           <span>Readiness {r.readiness_score} ({r.level})</span>
                         </div>
                       </div>
@@ -298,57 +313,59 @@ function App() {
           </div>
         </header>
 
-        {activePage === 'Dashboard' ? (
-          <Dashboard
-            projects={projects}
-            dashboardStats={dashboardStats}
-            auditHistory={auditHistory}
-            loading={loading}
-            error={error}
-            backendStatus={backendStatus}
-            setActivePage={navigateTo}
-          />
-        ) : activePage === 'Repositories' ? (
-          <RepositoriesPage
-            projects={projects}
-            loading={loading}
-            refreshProjects={fetchDashboardData}
-            onInspectProject={(pid) => {
-              setSelectedProjectId(pid)
-              navigateTo('Security Scan')
-            }}
-          />
-        ) : activePage === 'Website Scanner' ? (
-          <WebsiteScannerPage onWorkspaceUpdated={fetchDashboardData} />
-        ) : activePage === 'Security Scan' ? (
-          <SecurityScanPage
-            projects={projects}
-            selectedProjectId={selectedProjectId}
-            setSelectedProjectId={setSelectedProjectId}
-            onWorkspaceUpdated={fetchDashboardData}
-          />
-        ) : activePage === 'Call Graph' ? (
-          <CallGraphPage
-            projects={projects}
-            selectedProjectId={selectedProjectId}
-            setSelectedProjectId={setSelectedProjectId}
-          />
-        ) : activePage === 'PQC Migration' ? (
-          <MigrationPage
-            projects={projects}
-            selectedProjectId={selectedProjectId}
-            setSelectedProjectId={setSelectedProjectId}
-            onWorkspaceUpdated={fetchDashboardData}
-          />
-        ) : activePage === 'Advanced Tools' ? (
-          <AdvancedToolsPage
-            projects={projects}
-            selectedProjectId={selectedProjectId}
-            setSelectedProjectId={setSelectedProjectId}
-          />
-        ) : (
-          <SettingsPage backendStatus={backendStatus} />
-        )}
+        <div className="page-view" key={activePage}>
+          {activePage === 'Dashboard' ? (
+            <Dashboard
+              projects={projects}
+              dashboardStats={dashboardStats}
+              auditHistory={auditHistory}
+              loading={loading}
+              error={error}
+              backendStatus={backendStatus}
+              setActivePage={navigateTo}
+            />
+          ) : activePage === 'Repositories' ? (
+            <RepositoriesPage
+              projects={projects}
+              loading={loading}
+              refreshProjects={fetchDashboardData}
+              onInspectProject={(pid, isWebsite) => {
+                setSelectedProjectId(pid)
+                navigateTo(isWebsite ? 'Website Scanner' : 'Security Scan')
+              }}
+            />
+          ) : activePage === 'Website Scanner' ? (
+            <WebsiteScannerPage onWorkspaceUpdated={fetchDashboardData} />
+          ) : activePage === 'Security Scan' ? (
+            <SecurityScanPage
+              projects={projects}
+              selectedProjectId={selectedProjectId}
+              setSelectedProjectId={setSelectedProjectId}
+              onWorkspaceUpdated={fetchDashboardData}
+            />
+          ) : activePage === 'Call Graph' ? (
+            <CallGraphPage
+              projects={projects}
+              selectedProjectId={selectedProjectId}
+              setSelectedProjectId={setSelectedProjectId}
+            />
+          ) : activePage === 'PQC Migration' ? (
+            <MigrationPage
+              projects={projects}
+              selectedProjectId={selectedProjectId}
+              setSelectedProjectId={setSelectedProjectId}
+              onWorkspaceUpdated={fetchDashboardData}
+            />
+          ) : activePage === 'Advanced Tools' ? (
+            <AdvancedToolsPage
+              projects={projects}
+              selectedProjectId={selectedProjectId}
+              setSelectedProjectId={setSelectedProjectId}
+            />
+          ) : (
+            <SettingsPage backendStatus={backendStatus} />
+          )}
+        </div>
       </main>
     </div>
   )
@@ -373,13 +390,13 @@ function Dashboard({
       <section className="page-heading">
         <div>
           <div className="eyebrow">SECURITY OVERVIEW</div>
-          <h1>Dashboard</h1>
+          <h1>Command Dashboard</h1>
           <p>
-            Monitor repositories, cryptographic risks and quantum readiness.
+            Monitor codebases, live websites, cryptographic exposure, and post-quantum readiness in real time.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="action-bar">
           <button
             className="secondary-button"
             onClick={() => setActivePage('Website Scanner')}
@@ -398,53 +415,38 @@ function Dashboard({
       </section>
 
       {error && (
-        <div className="panel" style={{ marginBottom: 20 }}>
-          <div className="system-indicator" style={{ color: 'var(--red)' }}>
-            <Activity size={16} />
-            Backend connection unavailable
-          </div>
-          <p className="system-caption">{error}</p>
+        <div className="alert-banner alert-error">
+          <Activity size={17} />
+          <span><strong>Backend connection unavailable:</strong> {error}</span>
         </div>
       )}
 
-      <section
-        className="panel"
-        style={{
-          marginBottom: 20,
-          padding: 0,
-          overflow: 'hidden',
-          position: 'relative',
-          minHeight: 170,
-          display: 'flex',
-          alignItems: 'center',
-        }}
-      >
+      <section className="hero-banner">
         <img
           src={heroBanner}
           alt="Quantum Shield post-quantum lattice visualization"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            opacity: 0.9,
-          }}
+          className="hero-banner-img"
         />
-        <div style={{ position: 'relative', zIndex: 1, padding: '24px 28px', maxWidth: 520 }}>
+        <div className="hero-banner-body">
           <div className="eyebrow">NIST FIPS 203 / 204 / 205 READINESS</div>
-          <h2 style={{ fontSize: 20, marginBottom: 6 }}>Post-Quantum Cryptography Command Center</h2>
-          <p style={{ color: 'var(--muted)', fontSize: 12, lineHeight: 1.5 }}>
+          <h2>Post-Quantum Cryptography Command Center</h2>
+          <p>
             Scan GitHub repositories, ZIP archives, and live websites for classical crypto, TLS/PQC gaps, headers, and cookie risks, and generate validated fixes.
           </p>
+          <div className="hero-pills">
+            <span className="hero-pill">ML-KEM (FIPS 203)</span>
+            <span className="hero-pill">ML-DSA (FIPS 204)</span>
+            <span className="hero-pill">CycloneDX 1.6 CBOM</span>
+            <span className="hero-pill">Passive Web Audit</span>
+          </div>
         </div>
       </section>
 
       <section className="metrics-grid">
         <MetricCard
-          label="Total Projects"
+          label="Total Targets"
           value={loading ? '...' : projects.length}
-          note={`API ${backendStatus}`}
+          note={`API ${backendStatus} · Repos & websites`}
           icon={FolderGit2}
           color="var(--cyan)"
         />
@@ -458,7 +460,7 @@ function Dashboard({
         />
 
         <MetricCard
-          label="Applied / Planned Migrations"
+          label="PQC Migrations"
           value={loading ? '...' : totalMigrations}
           note={`Vulnerable certs: ${totalCerts}`}
           icon={FileCode2}
@@ -468,7 +470,7 @@ function Dashboard({
         <MetricCard
           label="Open Vulnerabilities"
           value={loading ? '...' : totalVulns}
-          note="Across analyzed repositories"
+          note="Across analyzed targets"
           icon={LockKeyhole}
           color="var(--red)"
         />
@@ -478,9 +480,9 @@ function Dashboard({
         <div className="panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title">Project Overview</h2>
+              <h2 className="panel-title">Registered Targets</h2>
               <p className="panel-subtitle">
-                Repositories registered with Quantum Shield
+                Code repositories and live websites tracked in Quantum Shield
               </p>
             </div>
 
@@ -493,26 +495,33 @@ function Dashboard({
             <div className="empty-state">Loading projects...</div>
           ) : projects.length === 0 ? (
             <div className="empty-state">
-              No projects found. Add a repository to get started.
+              No projects found. Import a repository or scan a live website to begin.
             </div>
           ) : (
             <div className="activity-list">
-              {projects.slice(0, 5).map((project) => (
-                <div className="activity-row" key={project.id}>
-                  <div className="activity-symbol">
-                    <FolderGit2 size={17} />
-                  </div>
+              {projects.slice(0, 5).map((project) => {
+                const isWebsite = (project.repositories?.[0]?.source || '').startsWith('website:')
+                return (
+                  <div className="activity-row" key={project.id}>
+                    <div className="activity-symbol">
+                      {isWebsite ? <Globe size={18} /> : <FolderGit2 size={18} />}
+                    </div>
 
-                  <div className="activity-main">
-                    <strong>{project.name}</strong>
-                    <span>
-                      {project.repositories?.length || 0} repositories
+                    <div className="activity-main">
+                      <strong>{project.name}</strong>
+                      <span>
+                        {isWebsite
+                          ? project.repositories[0].source.replace(/^website:/, '')
+                          : `${project.repositories?.length || 0} repository source(s)`}
+                      </span>
+                    </div>
+
+                    <span className={`tag ${isWebsite ? 'tag-purple' : 'tag-green'}`}>
+                      {isWebsite ? 'WEBSITE' : 'REPO'}
                     </span>
                   </div>
-
-                  <span className="tag tag-green">REGISTERED</span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
@@ -522,34 +531,41 @@ function Dashboard({
             <div>
               <h2 className="panel-title">Quantum Readiness</h2>
               <p className="panel-subtitle">
-                Post-quantum migration workspace
+                Live posture & validation telemetry
               </p>
             </div>
-            <ShieldCheck size={19} color="var(--cyan)" />
+            <div className="panel-icon-badge">
+              <ShieldCheck size={18} color="var(--cyan)" />
+            </div>
           </div>
 
           <div className="risk-score">
-            <div className="risk-ring">
-              <div className="risk-ring-content">
-                <strong>{avgReadiness}</strong>
-                <span>{dashboardStats?.projects?.[0]?.readiness_band?.toUpperCase() || 'SCORE'}</span>
-              </div>
-            </div>
+            <ReadinessRing
+              score={avgReadiness}
+              label={dashboardStats?.projects?.[0]?.readiness_band?.toUpperCase() || 'READINESS'}
+            />
 
             <div className="risk-info">
-              <h3>{projects.length > 0 ? 'Posture Telemetry Active' : 'Awaiting analysis'}</h3>
+              <h3>{projects.length > 0 ? 'Posture Telemetry Active' : 'Awaiting first scan'}</h3>
               <p>
                 {(auditHistory?.reports?.length || 0)} PDF/JSON audit reports · {(auditHistory?.validations?.length || 0)} validation runs recorded.
               </p>
             </div>
           </div>
 
-          <div style={{ marginTop: 15 }}>
+          <div style={{ marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               className="secondary-button"
               onClick={() => setActivePage('Security Scan')}
             >
               Open Security Scan
+              <ArrowUpRight size={14} />
+            </button>
+            <button
+              className="secondary-button"
+              onClick={() => setActivePage('PQC Migration')}
+            >
+              PQC Migration
               <ArrowUpRight size={14} />
             </button>
           </div>
@@ -561,17 +577,18 @@ function Dashboard({
           <div className="panel-header">
             <div>
               <h2 className="panel-title">Quantum Readiness Across Projects</h2>
-              <p className="panel-subtitle">Readiness score (0–100) vs risk score per project</p>
+              <p className="panel-subtitle">Readiness score (0–100) vs 5-factor risk score per target</p>
             </div>
+            <span className="tag tag-cyan">TELEMETRY</span>
           </div>
-          <div style={{ width: '100%', height: 220 }}>
+          <div style={{ width: '100%', height: 230 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dashboardStats.projects}>
-                <XAxis dataKey="name" stroke="#92a0b5" fontSize={12} />
-                <YAxis domain={[0, 100]} stroke="#92a0b5" fontSize={12} />
-                <Tooltip />
+                <XAxis dataKey="name" stroke="#8294b0" fontSize={12} />
+                <YAxis domain={[0, 100]} stroke="#8294b0" fontSize={12} />
+                <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'rgba(56, 217, 230, 0.06)' }} />
                 <Bar dataKey="readiness_score" name="Readiness" fill="#38d9e6" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="risk_score" name="Risk" fill="#ef4444" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="risk_score" name="Risk" fill="#fb7185" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -581,9 +598,9 @@ function Dashboard({
       <section className="panel activity-panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Analysis Modules</h2>
+            <h2 className="panel-title">Platform Capabilities</h2>
             <p className="panel-subtitle">
-              Available project analysis capabilities
+              Jump directly into any Quantum Shield analysis or migration module
             </p>
           </div>
         </div>
@@ -591,20 +608,30 @@ function Dashboard({
         <div className="activity-list">
           <ModuleRow
             icon={ScanSearch}
-            title="Cryptographic Detection"
-            description="Identify cryptographic algorithms and potential security risks"
+            title="Hybrid AST & Rule Cryptographic Detection"
+            description="Detect RSA, ECDSA, ECDH, weak hashes, modes, and certificate exposures across 6 languages"
+            onClick={() => setActivePage('Security Scan')}
+          />
+
+          <ModuleRow
+            icon={Globe}
+            title="Passive Website Vulnerability & PQC Scanner"
+            description="Audit live HTTPS/TLS handshakes, security headers, cookie flags, SRI, and client-side JS crypto"
+            onClick={() => setActivePage('Website Scanner')}
           />
 
           <ModuleRow
             icon={GitBranch}
-            title="Code Structure Analysis"
-            description="Explore call graphs, control flow and data flow"
+            title="Multi-Language AST, CFG/DFG & Neo4j Graph"
+            description="Explore function call graphs, control/data flow, and export Cypher statements"
+            onClick={() => setActivePage('Call Graph')}
           />
 
           <ModuleRow
             icon={ShieldCheck}
-            title="PQC Migration Impact"
-            description="Review affected files, functions and migration priorities"
+            title="Automated PQC Refactoring & GitHub Publisher"
+            description="Preview unified diffs, generate NIST PQC wrappers, validate tests, and send GitHub PRs/Issues"
+            onClick={() => setActivePage('PQC Migration')}
           />
         </div>
       </section>
@@ -719,9 +746,9 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
     <>
       <section className="page-heading">
         <div>
-          <div className="eyebrow">SOURCE CODE MANAGEMENT</div>
+          <div className="eyebrow">PHASE 1 · DATA INGESTION PIPELINE</div>
           <h1>Repositories</h1>
-          <p>Import, organize and manage your source code projects.</p>
+          <p>Import GitHub repositories or ZIP archives for deep cryptographic, certificate, and dependency scanning.</p>
         </div>
 
         <button
@@ -735,54 +762,38 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
       </section>
 
       {message && (
-        <div
-          className="panel"
-          style={{
-            marginBottom: 20,
-            borderColor: 'var(--green)',
-            color: 'var(--green)',
-          }}
-        >
-          <div className="system-indicator">
-            <ShieldCheck size={17} />
-            {message}
-          </div>
+        <div className="alert-banner alert-success">
+          <ShieldCheck size={18} />
+          <span>{message}</span>
         </div>
       )}
 
       {error && (
-        <div
-          className="panel"
-          style={{
-            marginBottom: 20,
-            borderColor: 'var(--red)',
-            color: 'var(--red)',
-          }}
-        >
-          <div className="system-indicator">
-            <Activity size={17} />
-            {error}
-          </div>
+        <div className="alert-banner alert-error">
+          <Activity size={18} />
+          <span>{error}</span>
         </div>
       )}
 
-      <section className="content-grid">
+      <section className="content-grid-equal">
         <div className="panel">
           <div className="panel-header">
             <div>
               <h2 className="panel-title">Import from GitHub</h2>
               <p className="panel-subtitle">
-                Clone a public GitHub repository
+                Shallow-clone a public GitHub repository with automatic manifest & X.509 extraction
               </p>
             </div>
-            <GitBranch size={22} color="var(--cyan)" />
+            <div className="panel-icon-badge">
+              <GitBranch size={19} color="var(--cyan)" />
+            </div>
           </div>
 
           <form onSubmit={handleGithubSubmit}>
-            <label>
+            <label className="qs-label">
               Repository URL *
               <input
-                style={inputStyle}
+                className="qs-field"
                 type="url"
                 placeholder="https://github.com/owner/repository"
                 value={repoUrl}
@@ -791,33 +802,35 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
               />
             </label>
 
-            <label style={{ display: 'block', marginTop: 18 }}>
-              Branch (optional)
-              <input
-                style={inputStyle}
-                type="text"
-                placeholder="main"
-                value={branch}
-                onChange={(event) => setBranch(event.target.value)}
-              />
-            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 14 }}>
+              <label className="qs-label">
+                Branch (optional)
+                <input
+                  className="qs-field"
+                  type="text"
+                  placeholder="main"
+                  value={branch}
+                  onChange={(event) => setBranch(event.target.value)}
+                />
+              </label>
 
-            <label style={{ display: 'block', marginTop: 18 }}>
-              Project Name (optional)
-              <input
-                style={inputStyle}
-                type="text"
-                placeholder="My Quantum Project"
-                value={projectName}
-                onChange={(event) => setProjectName(event.target.value)}
-              />
-            </label>
+              <label className="qs-label">
+                Project Name (optional)
+                <input
+                  className="qs-field"
+                  type="text"
+                  placeholder="My Quantum Project"
+                  value={projectName}
+                  onChange={(event) => setProjectName(event.target.value)}
+                />
+              </label>
+            </div>
 
             <button
               className="primary-button"
               type="submit"
               disabled={submitting}
-              style={{ marginTop: 22 }}
+              style={{ marginTop: 20 }}
             >
               <GitBranch size={16} />
               {submitting ? 'Importing...' : 'Import Repository'}
@@ -828,20 +841,22 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
         <div className="panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title">Upload ZIP</h2>
+              <h2 className="panel-title">Upload ZIP Archive</h2>
               <p className="panel-subtitle">
-                Import a local source code archive
+                Inspect a local source archive with zip-slip & size-limit protection
               </p>
             </div>
-            <Upload size={21} color="var(--purple)" />
+            <div className="panel-icon-badge" style={{ borderColor: 'rgba(167, 139, 250, 0.3)', background: 'rgba(167, 139, 250, 0.1)' }}>
+              <Upload size={19} color="var(--purple)" />
+            </div>
           </div>
 
           <form onSubmit={handleZipSubmit}>
-            <label>
+            <label className="qs-label">
               ZIP Archive *
               <input
                 ref={zipInputRef}
-                style={inputStyle}
+                className="qs-field"
                 type="file"
                 accept=".zip,application/zip"
                 onChange={(event) =>
@@ -852,15 +867,15 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
             </label>
 
             {zipFile && (
-              <p className="system-caption" style={{ marginTop: 10 }}>
-                Selected: {zipFile.name}
+              <p className="system-caption" style={{ marginTop: 8, color: 'var(--cyan)' }}>
+                Selected archive: {zipFile.name}
               </p>
             )}
 
-            <label style={{ display: 'block', marginTop: 18 }}>
+            <label className="qs-label" style={{ marginTop: 14 }}>
               Project Name (optional)
               <input
-                style={inputStyle}
+                className="qs-field"
                 type="text"
                 placeholder="My Uploaded Project"
                 value={zipProjectName}
@@ -874,7 +889,7 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
               className="primary-button"
               type="submit"
               disabled={submitting || !zipFile}
-              style={{ marginTop: 22 }}
+              style={{ marginTop: 20 }}
             >
               <Upload size={16} />
               {submitting ? 'Uploading...' : 'Upload Repository'}
@@ -888,7 +903,7 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
           <div>
             <h2 className="panel-title">Registered Projects</h2>
             <p className="panel-subtitle">
-              Projects stored in the Quantum Shield database
+              Repositories and website targets stored in the Quantum Shield database
             </p>
           </div>
 
@@ -901,68 +916,58 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
           <div className="empty-state">Loading projects...</div>
         ) : projects.length === 0 ? (
           <div className="empty-state">
-            No registered projects yet. Import a GitHub repository or upload
-            a ZIP archive.
+            No registered projects yet. Import a GitHub repository or upload a ZIP archive above.
           </div>
         ) : (
           <div className="activity-list">
-            {projects.map((project) => (
-              <div
-                className="activity-row"
-                key={project.id}
-                style={{ alignItems: 'flex-start' }}
-              >
-                <div className="activity-symbol">
-                  <FolderGit2 size={18} />
-                </div>
+            {projects.map((project) => {
+              const firstSource = project.repositories?.[0]?.source || ''
+              const isWebsite = firstSource.startsWith('website:')
+              return (
+                <div
+                  className="activity-row"
+                  key={project.id}
+                  style={{ alignItems: 'center', flexWrap: 'wrap' }}
+                >
+                  <div className="activity-symbol">
+                    {isWebsite ? <Globe size={18} /> : <FolderGit2 size={18} />}
+                  </div>
 
-                <div className="activity-main">
-                  <strong>{project.name}</strong>
+                  <div className="activity-main">
+                    <strong>{project.name} <span style={{ display: 'inline', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>#{project.id}</span></strong>
 
-                  <span>Project ID: {project.id}</span>
-
-                  {(project.repositories || []).map((repo) => (
-                    <div
-                      key={repo.id}
-                      style={{ marginTop: 10, fontSize: 12 }}
-                    >
-                      <div>
-                        <strong style={{ fontWeight: 500 }}>
-                          {repo.source}
-                        </strong>
-                      </div>
-
-                      <span>
-                        Repository #{repo.id}
-                        {repo.branch ? ` · Branch: ${repo.branch}` : ''}
+                    {(project.repositories || []).map((repo) => (
+                      <span key={repo.id} style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                        {repo.source}
+                        {repo.branch ? ` · branch: ${repo.branch}` : ''}
+                        {repo.commit_sha ? ` · sha: ${repo.commit_sha.slice(0, 8)}` : ''}
                       </span>
+                    ))}
+                  </div>
 
-                      {repo.commit_sha && (
-                        <span>
-                          Commit: {repo.commit_sha.slice(0, 10)}
-                        </span>
-                      )}
-                    </div>
-                  ))}
+                  <div className="action-bar">
+                    <span className={`tag ${isWebsite ? 'tag-purple' : 'tag-green'}`}>
+                      {isWebsite ? 'WEBSITE' : 'REGISTERED'}
+                    </span>
+                    <button
+                      className="secondary-button"
+                      onClick={() => onInspectProject(project.id, isWebsite)}
+                    >
+                      <ScanSearch size={14} />
+                      {isWebsite ? 'Open Scanner' : 'Scan'}
+                    </button>
+                    <button
+                      className="secondary-button danger-button"
+                      onClick={() => handleDeleteProject(project.id)}
+                      title="Delete project"
+                    >
+                      <Trash2 size={14} />
+                      Delete
+                    </button>
+                  </div>
                 </div>
-
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <button
-                    className="secondary-button"
-                    onClick={() => onInspectProject(project.id)}
-                  >
-                    Scan
-                  </button>
-                  <button
-                    className="secondary-button"
-                    onClick={() => handleDeleteProject(project.id)}
-                  >
-                    Delete
-                  </button>
-                  <span className="tag tag-green">REGISTERED</span>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>
@@ -974,16 +979,71 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
   )
 }
 
+function ReadinessRing({ score, label }) {
+  const numeric = typeof score === 'number' ? Math.max(0, Math.min(100, score)) : 0
+  const radius = 50
+  const circumference = 2 * Math.PI * radius
+  const dashOffset = circumference * (1 - numeric / 100)
+  const strokeColor =
+    typeof score !== 'number'
+      ? '#38d9e6'
+      : numeric >= 75
+        ? '#36d6a0'
+        : numeric >= 45
+          ? '#fbbf24'
+          : '#fb7185'
+
+  return (
+    <div className="readiness-gauge">
+      <svg width="126" height="126" viewBox="0 0 126 126">
+        <circle
+          cx="63"
+          cy="63"
+          r={radius}
+          fill="none"
+          stroke="rgba(148, 163, 184, 0.14)"
+          strokeWidth="10"
+        />
+        <circle
+          cx="63"
+          cy="63"
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={typeof score === 'number' ? dashOffset : circumference * 0.75}
+          style={{
+            transition: 'stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1)',
+            filter: `drop-shadow(0 0 8px ${strokeColor}66)`,
+          }}
+        />
+      </svg>
+      <div className="readiness-gauge-center">
+        <strong style={{ color: typeof score === 'number' ? strokeColor : 'var(--text)' }}>
+          {score}
+        </strong>
+        <span>{label}</span>
+      </div>
+    </div>
+  )
+}
+
 function MetricCard({ label, value, note, icon: Icon, color }) {
   return (
-    <div className="metric-card">
+    <div className="metric-card" style={{ '--card-accent': color }}>
       <div className="metric-top">
         <span className="metric-label">{label}</span>
         <span
           className="metric-icon"
-          style={{ color }}
+          style={{
+            color,
+            borderColor: `color-mix(in srgb, ${color} 32%, transparent)`,
+            background: `color-mix(in srgb, ${color} 13%, transparent)`,
+          }}
         >
-          <Icon size={17} />
+          <Icon size={18} />
         </span>
       </div>
 
@@ -993,11 +1053,15 @@ function MetricCard({ label, value, note, icon: Icon, color }) {
   )
 }
 
-function ModuleRow({ icon: Icon, title, description }) {
+function ModuleRow({ icon: Icon, title, description, onClick }) {
   return (
-    <div className="activity-row">
+    <div
+      className="activity-row"
+      onClick={onClick}
+      style={{ cursor: onClick ? 'pointer' : 'default' }}
+    >
       <div className="activity-symbol">
-        <Icon size={17} />
+        <Icon size={18} />
       </div>
 
       <div className="activity-main">
@@ -1005,12 +1069,11 @@ function ModuleRow({ icon: Icon, title, description }) {
         <span>{description}</span>
       </div>
 
-      <span className="tag tag-cyan">AVAILABLE</span>
+      <span className="tag tag-cyan">
+        OPEN <ArrowUpRight size={12} />
+      </span>
     </div>
   )
 }
 
 export default App
-
-
-
