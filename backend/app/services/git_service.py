@@ -5,6 +5,7 @@ Only https GitHub URLs or local paths (for tests) are accepted.
 """
 from __future__ import annotations
 
+import base64
 import os
 import re
 import shutil
@@ -41,7 +42,36 @@ def _new_dir(base: Path, label: str) -> Path:
     return d
 
 
-def _git(args: list[str], cwd: Path | None = None) -> str:
+def _scrub_secret(text: str, secret: str | None) -> str:
+    if not secret:
+        return text
+    return text.replace(secret, "***REDACTED***")
+
+
+def _friendly_git_error(raw_stderr: str, source: str, has_token: bool) -> str:
+    low = raw_stderr.lower()
+    if (
+        "could not read username" in low
+        or "terminal prompts disabled" in low
+        or "authentication failed" in low
+        or "repository not found" in low
+    ):
+        clean_url = source[:-4] if source.endswith(".git") else source
+        if has_token:
+            return (
+                f"GitHub rejected access to '{clean_url}'. Check that the repository exists "
+                "and your Personal Access Token has 'repo' read access."
+            )
+        return (
+            f"Could not access '{clean_url}'. Verify the URL is spelled correctly and the repository is public — "
+            "or enter a GitHub Personal Access Token (repo scope) to scan a private repository, or upload a ZIP archive."
+        )
+    if "remote branch" in low and "not found" in low:
+        return f"Specified branch was not found in repository. Leave Branch blank to clone the default branch. ({raw_stderr[:180]})"
+    return f"git failed: {raw_stderr[:300]}"
+
+
+def _git(args: list[str], cwd: Path | None = None, *, redact_token: str | None = None) -> str:
     try:
         out = subprocess.run(
             ["git", *args],
@@ -55,13 +85,21 @@ def _git(args: list[str], cwd: Path | None = None) -> str:
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
         )
     except subprocess.TimeoutExpired as e:
-        raise IngestionError("git timed out") from e
+        raise IngestionError("git timed out while cloning repository.") from e
     except subprocess.CalledProcessError as e:
-        raise IngestionError(f"git failed: {e.stderr.strip()[:300]}") from e
+        clean_err = _scrub_secret(e.stderr.strip(), redact_token)
+        raise IngestionError(clean_err) from e
     return out.stdout.strip()
 
 
-def clone_repo(source: str, base_dir: Path, branch: str | None = None, *, allow_local: bool = False) -> tuple[Path, str]:
+def clone_repo(
+    source: str,
+    base_dir: Path,
+    branch: str | None = None,
+    *,
+    allow_local: bool = False,
+    github_token: str | None = None,
+) -> tuple[Path, str]:
     """Shallow-clone `source` into base_dir. Returns (local_path, head_commit_sha).
 
     allow_local=True is only for tests (clone from a local path).
@@ -69,6 +107,7 @@ def clone_repo(source: str, base_dir: Path, branch: str | None = None, *, allow_
     if branch is not None and not BRANCH_RE.match(branch):
         raise IngestionError("Invalid branch name.")
 
+    token = (github_token or "").strip() or None
     if allow_local and Path(source).exists():
         label = Path(source).name
     else:
@@ -78,15 +117,18 @@ def clone_repo(source: str, base_dir: Path, branch: str | None = None, *, allow_
 
     dest = _new_dir(base_dir, label)
     args = ["clone", "--depth", "1", "--no-tags", "-c", "core.hooksPath=/dev/null"]
+    if token and source.startswith("https://github.com/"):
+        basic = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+        args += ["-c", f"http.https://github.com/.extraheader=AUTHORIZATION: basic {basic}"]
     if branch:
         args += ["--branch", branch]
     args += ["--", source, str(dest)]
     try:
-        _git(args)
+        _git(args, redact_token=token)
         sha = _git(["rev-parse", "HEAD"], cwd=dest)
-    except IngestionError:
+    except IngestionError as exc:
         shutil.rmtree(dest, ignore_errors=True)
-        raise
+        raise IngestionError(_friendly_git_error(str(exc), source, has_token=bool(token))) from exc
     return dest, sha
 
 

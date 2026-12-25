@@ -1,5 +1,81 @@
 import api from './api'
 
+const PLAIN_ENGLISH_FALLBACK = {
+  QS001: {
+    what_it_means: 'Your code uses classical RSA public-key cryptography, which future quantum computers can break.',
+    what_can_go_wrong: 'Encrypted data recorded today ("Harvest Now, Decrypt Later") can be decrypted once large quantum computers arrive.',
+    two_minute_fix: 'Plan migration to NIST ML-KEM (Kyber / FIPS 203) for key exchange or ML-DSA (Dilithium / FIPS 204) for signatures.',
+  },
+  QS002: {
+    what_it_means: 'Your code uses classical elliptic-curve signatures (ECDSA), which are not quantum-resistant.',
+    what_can_go_wrong: 'Quantum computers running Shor\'s algorithm will be able to forge classical ECDSA signatures.',
+    two_minute_fix: 'Inventory signing paths and migrate toward NIST ML-DSA (FIPS 204) or hybrid classical+PQC signatures.',
+  },
+  QS003: {
+    what_it_means: 'Your code uses classical Diffie-Hellman / ECDH key exchange without post-quantum protection.',
+    what_can_go_wrong: 'Recorded encrypted sessions can be retroactively decrypted by a future quantum computer.',
+    two_minute_fix: 'Adopt hybrid ML-KEM (X25519MLKEM768 / FIPS 203) key exchange.',
+  },
+  QS005: {
+    what_it_means: 'Your code uses MD5 or SHA-1, which are mathematically broken hash algorithms.',
+    what_can_go_wrong: 'Attackers can forge hash collisions or crack hashed secrets at billions of guesses per second.',
+    two_minute_fix: 'Replace MD5/SHA-1 with SHA-256 or SHA-3-256 (or Argon2id / bcrypt if hashing passwords).',
+  },
+  QS006: {
+    what_it_means: 'Your code uses legacy DES / 3DES / RC4 symmetric encryption with weak key or block sizes.',
+    what_can_go_wrong: 'Legacy ciphers can be broken by classical brute-force and block-collision attacks today.',
+    two_minute_fix: 'Switch to authenticated encryption using AES-256-GCM or ChaCha20-Poly1305.',
+  },
+  QS007: {
+    what_it_means: 'AES encryption is running in ECB mode, which leaves visible patterns in encrypted data.',
+    what_can_go_wrong: 'Identical blocks encrypt identically and attackers can tamper with ciphertext undetected.',
+    two_minute_fix: 'Switch from AES-ECB to AES-256-GCM with a fresh random 12-byte nonce per message.',
+  },
+  QS008: {
+    what_it_means: 'A predictable non-security random generator is used near security tokens or keys.',
+    what_can_go_wrong: 'Attackers can predict future tokens, reset codes, or session IDs after seeing a few values.',
+    two_minute_fix: 'Use crypto.randomUUID() / crypto.getRandomValues() in JS or secrets.token_urlsafe() in Python.',
+  },
+  QS009: {
+    what_it_means: 'An obsolete SSL/TLS protocol or disabled certificate check was detected.',
+    what_can_go_wrong: 'Network attackers can intercept or modify encrypted API traffic (man-in-the-middle).',
+    two_minute_fix: 'Enforce TLS 1.3 and keep certificate verification enabled.',
+  },
+  WEB001: {
+    what_it_means: 'Your website is served over unencrypted http:// instead of https://.',
+    what_can_go_wrong: 'Anyone on the same Wi-Fi network can read and modify user logins and traffic.',
+    two_minute_fix: 'Enable HTTPS and redirect all http:// requests to https://.',
+  },
+  WEB010: {
+    what_it_means: 'Your site is missing the HSTS header that forces browsers to always use HTTPS.',
+    what_can_go_wrong: 'Visitors on public Wi-Fi can be downgraded to an unencrypted http:// copy.',
+    two_minute_fix: 'Add Strict-Transport-Security: max-age=31536000; includeSubDomains to your server headers.',
+  },
+  WEB011: {
+    what_it_means: 'Your site has no Content-Security-Policy (CSP) controlling which scripts can execute.',
+    what_can_go_wrong: 'An injected <script> tag can steal user sessions or data inside the browser.',
+    two_minute_fix: 'Add a Content-Security-Policy header restricting script-src and frame-ancestors.',
+  },
+}
+
+export function getPlainEnglishFallback(finding) {
+  if (!finding) return null
+  if (finding.plain_english) return finding.plain_english
+  if (PLAIN_ENGLISH_FALLBACK[finding.rule_id]) {
+    return PLAIN_ENGLISH_FALLBACK[finding.rule_id]
+  }
+  return {
+    what_it_means: finding.title || 'A security or cryptographic weakness was detected in this file.',
+    what_can_go_wrong:
+      finding.explanation ||
+      'Leaving this unaddressed increases exposure to data leaks, session hijacking, or quantum decryption.',
+    two_minute_fix:
+      finding.recommendation ||
+      finding.suggested_pqc ||
+      'Replace with the recommended modern or post-quantum cryptographic alternative.',
+  }
+}
+
 export function buildFallbackPrompt(projectName, targetTool, findings) {
   const header = [
     `You are a senior application security engineer fixing security & cryptography issues in \`${projectName}\`.`,

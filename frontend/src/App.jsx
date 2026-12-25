@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Bar,
   BarChart,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -279,9 +280,11 @@ function App() {
                   top: 48,
                   right: 0,
                   width: 340,
-                  zIndex: 40,
+                  zIndex: 50,
                   padding: 16,
-                  boxShadow: '0 20px 44px rgba(0, 0, 0, 0.75)',
+                  background: '#091124',
+                  borderColor: 'rgba(56, 217, 230, 0.3)',
+                  boxShadow: '0 22px 48px rgba(0, 0, 0, 0.85)',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -479,9 +482,9 @@ function Dashboard({
         />
 
         <MetricCard
-          label="PQC Migrations"
+          label="PQC Patches"
           value={loading ? '...' : totalMigrations}
-          note={`Vulnerable certs: ${totalCerts}`}
+          note={`Proposed/applied · Certs: ${totalCerts}`}
           icon={FileCode2}
           color="var(--purple)"
         />
@@ -606,8 +609,9 @@ function Dashboard({
                 <XAxis dataKey="name" stroke="#8294b0" fontSize={12} />
                 <YAxis domain={[0, 100]} stroke="#8294b0" fontSize={12} />
                 <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'rgba(56, 217, 230, 0.06)' }} />
-                <Bar dataKey="readiness_score" name="Readiness" fill="#38d9e6" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="risk_score" name="Risk" fill="#fb7185" radius={[6, 6, 0, 0]} />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 6 }} />
+                <Bar dataKey="readiness_score" name="Readiness Score" fill="#38d9e6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="risk_score" name="5-Factor Risk" fill="#fb7185" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -673,6 +677,7 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
   const [repoUrl, setRepoUrl] = useState('')
   const [branch, setBranch] = useState('')
   const [projectName, setProjectName] = useState('')
+  const [githubToken, setGithubToken] = useState('')
   const [zipFile, setZipFile] = useState(null)
   const [zipProjectName, setZipProjectName] = useState('')
   const zipInputRef = useRef(null)
@@ -703,6 +708,7 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
         repo_url: repoUrl.trim(),
         branch: branch.trim() || null,
         project_name: projectName.trim() || null,
+        github_token: githubToken.trim() || null,
       })
 
       setMessage(
@@ -712,6 +718,7 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
       setRepoUrl('')
       setBranch('')
       setProjectName('')
+      setGithubToken('')
 
       await refreshProjects()
     } catch (err) {
@@ -807,7 +814,7 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
             <div>
               <h2 className="panel-title">Import from GitHub</h2>
               <p className="panel-subtitle">
-                Shallow-clone a public GitHub repository with automatic manifest & X.509 extraction
+                Shallow-clone a public or private GitHub repository with automatic manifest & X.509 extraction
               </p>
             </div>
             <div className="panel-icon-badge">
@@ -851,6 +858,18 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
                 />
               </label>
             </div>
+
+            <label className="qs-label" style={{ marginTop: 14 }}>
+              GitHub Personal Access Token (optional — only needed for private repos)
+              <input
+                className="qs-field"
+                type="password"
+                placeholder="ghp_... or github_pat_... (never stored)"
+                value={githubToken}
+                onChange={(event) => setGithubToken(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
 
             <button
               className="primary-button"
@@ -959,7 +978,12 @@ function RepositoriesPage({ projects, loading, refreshProjects, onInspectProject
                     {isWebsite ? <Globe size={18} /> : <FolderGit2 size={18} />}
                   </div>
 
-                  <div className="activity-main">
+                  <div
+                    className="activity-main"
+                    onClick={() => onInspectProject(project.id, isWebsite)}
+                    style={{ cursor: 'pointer' }}
+                    title={isWebsite ? 'Open Website Scanner' : 'Open Security Scan'}
+                  >
                     <strong>{project.name} <span style={{ display: 'inline', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>#{project.id}</span></strong>
 
                     {(project.repositories || []).map((repo) => (

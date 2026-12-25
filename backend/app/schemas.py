@@ -7,6 +7,7 @@ class GithubIngestRequest(BaseModel):
     repo_url: str = Field(examples=["https://github.com/pallets/flask"])
     branch: str | None = None
     project_name: str | None = None
+    github_token: str | None = None
 
 
 class LocalIngestRequest(BaseModel):

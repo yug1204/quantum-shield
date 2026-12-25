@@ -108,7 +108,12 @@ def _save(db: Session, project_name: str, result: dict, branch: str | None) -> R
 def ingest_from_github(body: GithubIngestRequest, db: Session = Depends(get_db)):
     try:
         owner, name = parse_github_url(body.repo_url)
-        result = ingest_github(body.repo_url, settings.repos_dir, body.branch)
+        result = ingest_github(
+            body.repo_url,
+            settings.repos_dir,
+            body.branch,
+            github_token=body.github_token,
+        )
     except IngestionError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return _save(db, body.project_name or f"{owner}/{name}", result, body.branch)

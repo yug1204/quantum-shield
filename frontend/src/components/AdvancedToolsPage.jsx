@@ -39,6 +39,7 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
   const [shelfLife, setShelfLife] = useState(10)
   const [migTime, setMigTime] = useState(3)
   const [crqcHorizon, setCrqcHorizon] = useState(8)
+  const [hndlLoading, setHndlLoading] = useState(false)
   const [hndlResult, setHndlResult] = useState(null)
 
   // 3. CBOM exporter
@@ -47,7 +48,9 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
 
   // 4. CI/CD gate generator
   const [minReadiness, setMinReadiness] = useState(70)
+  const [ciLoading, setCiLoading] = useState(false)
   const [ciGate, setCiGate] = useState(null)
+  const [toolError, setToolError] = useState('')
   const [copiedKey, setCopiedKey] = useState('')
 
   const copyText = async (key, text) => {
@@ -76,20 +79,31 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
 
   const runHndl = async (e) => {
     e.preventDefault()
-    const res = await api.post('/tools/hndl-calculator', {
-      data_shelf_life_years: Number(shelfLife),
-      migration_time_years: Number(migTime),
-      crqc_horizon_years: Number(crqcHorizon),
-    })
-    setHndlResult(res.data)
+    setHndlLoading(true)
+    setToolError('')
+    try {
+      const res = await api.post('/tools/hndl-calculator', {
+        data_shelf_life_years: Number(shelfLife),
+        migration_time_years: Number(migTime),
+        crqc_horizon_years: Number(crqcHorizon),
+      })
+      setHndlResult(res.data)
+    } catch (err) {
+      setToolError(err.response?.data?.detail || 'HNDL calculation failed.')
+    } finally {
+      setHndlLoading(false)
+    }
   }
 
   const loadCbom = async () => {
     if (!selectedProjectId) return
     setCbomLoading(true)
+    setToolError('')
     try {
       const res = await api.get(`/projects/${selectedProjectId}/cbom`)
       setCbomData(res.data)
+    } catch (err) {
+      setToolError(err.response?.data?.detail || 'CBOM export failed.')
     } finally {
       setCbomLoading(false)
     }
@@ -108,13 +122,21 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
   }
 
   const buildCiGate = async () => {
-    const proj = projects.find((p) => p.id === selectedProjectId)
-    const res = await api.post('/tools/ci-gate', {
-      project_name: proj?.name || 'quantum-shield-target',
-      min_readiness_score: Number(minReadiness),
-      block_quantum_vulnerable: true,
-    })
-    setCiGate(res.data)
+    setCiLoading(true)
+    setToolError('')
+    try {
+      const proj = projects.find((p) => p.id === selectedProjectId)
+      const res = await api.post('/tools/ci-gate', {
+        project_name: proj?.name || 'quantum-shield-target',
+        min_readiness_score: Number(minReadiness),
+        block_quantum_vulnerable: true,
+      })
+      setCiGate(res.data)
+    } catch (err) {
+      setToolError(err.response?.data?.detail || 'CI/CD Gate generation failed.')
+    } finally {
+      setCiLoading(false)
+    }
   }
 
   const hndlChart = hndlResult
@@ -147,6 +169,13 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
           ))}
         </select>
       </section>
+
+      {toolError && (
+        <div className="alert-banner alert-error">
+          <ShieldAlert size={17} />
+          <span>{toolError}</span>
+        </div>
+      )}
 
       <section className="content-grid-equal">
         <div className="panel">
@@ -217,9 +246,9 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
               <label className="qs-label">Migration Y (yr)<input className="qs-field" type="number" step="0.5" value={migTime} onChange={(e) => setMigTime(e.target.value)} /></label>
               <label className="qs-label">CRQC Z (yr)<input className="qs-field" type="number" step="0.5" value={crqcHorizon} onChange={(e) => setCrqcHorizon(e.target.value)} /></label>
             </div>
-            <button className="primary-button" type="submit" style={{ marginTop: 16 }}>
+            <button className="primary-button" type="submit" disabled={hndlLoading} style={{ marginTop: 16 }}>
               <ShieldAlert size={15} />
-              Calculate HNDL Exposure
+              {hndlLoading ? 'Calculating...' : 'Calculate HNDL Exposure'}
             </button>
           </form>
           {hndlResult && (
@@ -247,6 +276,13 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
           )}
         </div>
       </section>
+
+      {toolError && (
+        <div className="alert-banner alert-error">
+          <ShieldAlert size={17} />
+          <span>{toolError}</span>
+        </div>
+      )}
 
       <section className="content-grid-equal">
         <div className="panel">
@@ -295,9 +331,9 @@ export function AdvancedToolsPage({ projects, selectedProjectId, setSelectedProj
               Minimum Readiness Threshold (0–100)
               <input className="qs-field" type="number" min={0} max={100} value={minReadiness} onChange={(e) => setMinReadiness(e.target.value)} />
             </label>
-            <button className="primary-button" onClick={buildCiGate}>
+            <button className="primary-button" type="button" onClick={buildCiGate} disabled={ciLoading}>
               <Terminal size={15} />
-              Generate Gate
+              {ciLoading ? 'Generating...' : 'Generate Gate'}
             </button>
             {ciGate && (
               <button className="secondary-button" onClick={() => copyText('ci', ciGate.workflow_yaml)}>

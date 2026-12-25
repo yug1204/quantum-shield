@@ -265,3 +265,28 @@ def test_project_ai_shield_endpoint_persists_findings_and_updates_risk(client_an
     clean_gate = evaluate_ship_it_checklist([])
     assert clean_gate["launch_ready"] is True
     assert clean_gate["passed_checks"] == 10
+
+
+def test_friendly_git_error_and_refactor_regex_safety():
+    from backend.app.refactor.refactor_engine import _transform_line
+    from backend.app.services.git_service import _friendly_git_error, _scrub_secret
+
+    # Private/missing repo error produces friendly actionable message
+    msg = _friendly_git_error(
+        "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+        "https://github.com/yug1204/evidence.git",
+        has_token=False,
+    )
+    assert "Personal Access Token" in msg
+    assert "terminal prompts disabled" not in msg
+    assert "ghp_secret123" not in _scrub_secret("error with ghp_secret123", "ghp_secret123")
+
+    # Refactor regex must modernize Java AES/ECB without corrupting regex pattern literals
+    java_line = 'Cipher c = Cipher.getInstance("AES/ECB/PKCS5Padding");\n'
+    new_java, _, _, _ = _transform_line(java_line, "QS007", "AES-ECB", "Demo.java")
+    assert '"AES/GCM/NoPadding"' in new_java
+
+    regex_line = '    ("QS007", re.compile(r\'"AES/ECB/[^"]+"\'), \'"AES/GCM/NoPadding"\', "AES-ECB", "AES-GCM"),\n'
+    new_regex, _, _, _ = _transform_line(regex_line, "QS007", "AES-ECB", "refactor_engine.py")
+    assert 'r\'"AES/ECB/[^"]+"\'' in new_regex
+

@@ -22,8 +22,15 @@ def build_ingestion_result(source: str, local_path: Path, commit: str | None, fi
     }
 
 
-def ingest_github(url: str, base_dir: Path, branch: str | None = None, *, allow_local: bool = False) -> dict:
-    path, sha = clone_repo(url, base_dir, branch, allow_local=allow_local)
+def ingest_github(
+    url: str,
+    base_dir: Path,
+    branch: str | None = None,
+    *,
+    allow_local: bool = False,
+    github_token: str | None = None,
+) -> dict:
+    path, sha = clone_repo(url, base_dir, branch, allow_local=allow_local, github_token=github_token)
     files = scan_directory(path)
     return build_ingestion_result(url, path, sha, files)
 

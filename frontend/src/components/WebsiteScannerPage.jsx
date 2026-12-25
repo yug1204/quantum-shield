@@ -12,7 +12,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import api from '../services/api'
-import { fetchAndCopyAiFixPrompt } from '../services/aiPrompt'
+import { fetchAndCopyAiFixPrompt, getPlainEnglishFallback } from '../services/aiPrompt'
 import { PlainEnglishCoachBox } from './AiDevShieldPage'
 
 function severityTagClass(sev) {
@@ -358,8 +358,8 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                           {f.category} · {f.file_path}{f.line_number > 1 ? `:${f.line_number}` : ''}
                         </span>
                         <code className="evidence-chip">{f.evidence}</code>
-                        {beginnerMode && f.plain_english ? (
-                          <PlainEnglishCoachBox plainEnglish={f.plain_english} />
+                        {beginnerMode ? (
+                          <PlainEnglishCoachBox plainEnglish={getPlainEnglishFallback(f)} />
                         ) : (
                           <>
                             <span style={{ marginTop: 6 }}>{f.explanation}</span>

@@ -225,7 +225,7 @@ _LINE_TRANSFORMS: tuple[tuple[str, re.Pattern[str], str, str, str], ...] = (
     ("QS005", re.compile(r'createHash\(\s*["\'](?:md5|sha-?1)["\']\s*\)', re.I), 'createHash("sha256")', "MD5/SHA-1", "SHA-256"),
     # Mode modernization
     ("QS007", re.compile(r"\bAES\.MODE_ECB\b"), "AES.MODE_GCM", "AES-ECB", "AES-GCM"),
-    ("QS007", re.compile(r'"AES/ECB/[^"]+"'), '"AES/GCM/NoPadding"', "AES-ECB", "AES-GCM"),
+    ("QS007", re.compile(r'"AES/ECB/[A-Za-z0-9_]+"'), '"AES/GCM/NoPadding"', "AES-ECB", "AES-GCM"),
     # CSPRNG
     ("QS008", re.compile(r"\brandom\.randint\("), "secrets.SystemRandom().randint(", "random.randint", "secrets.SystemRandom().randint"),
     ("QS008", re.compile(r"\brandom\.choice\("), "secrets.choice(", "random.choice", "secrets.choice"),

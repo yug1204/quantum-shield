@@ -27,7 +27,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import api from '../services/api'
-import { fetchAndCopyAiFixPrompt } from '../services/aiPrompt'
+import { fetchAndCopyAiFixPrompt, getPlainEnglishFallback } from '../services/aiPrompt'
 import pqcMigrationGraphic from '../assets/qs-pqc-migration.svg'
 import { PlainEnglishCoachBox } from './AiDevShieldPage'
 
@@ -353,8 +353,8 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
                     {f.file_path}:{f.line_number} · detector: {f.source || 'rule'}
                   </span>
                   <code className="evidence-chip">{f.evidence}</code>
-                  {beginnerMode && f.plain_english ? (
-                    <PlainEnglishCoachBox plainEnglish={f.plain_english} />
+                  {beginnerMode ? (
+                    <PlainEnglishCoachBox plainEnglish={getPlainEnglishFallback(f)} />
                   ) : (
                     <span style={{ marginTop: 6, color: 'var(--green)' }}>
                       Suggested PQC: {f.suggested_pqc}
