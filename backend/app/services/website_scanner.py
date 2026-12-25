@@ -142,9 +142,17 @@ def _fetch_with_ssrf_redirects(
     """Fetch a URL following up to MAX_REDIRECTS redirects, re-validating every hop against SSRF."""
     initial_scheme = urlsplit(url).scheme.lower()
     current_url = url
-    headers = {"User-Agent": "QuantumShield-PassiveAudit/1.0"}
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (compatible; QuantumShield-PassiveAudit/1.0; "
+            "+https://quantum-shield-olive.vercel.app)"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    }
 
-    with httpx.Client(follow_redirects=False, timeout=timeout, headers=headers) as client:
+    # Prefer IPv4 transport so dual-stack/Cloudflare hosts work on IPv4-only cloud containers (e.g. Render)
+    transport = httpx.HTTPTransport(local_address="0.0.0.0")
+    with httpx.Client(follow_redirects=False, timeout=timeout, headers=headers, transport=transport) as client:
         for _ in range(MAX_REDIRECTS + 1):
             current_url, _, _ = validate_public_url(current_url)
             with client.stream("GET", current_url) as response:
@@ -893,10 +901,12 @@ def scan_website(
             source_url_map[label] = f"{final_url}#inline-script-{idx}"
 
         if inspector.same_origin_script_urls:
+            script_transport = httpx.HTTPTransport(local_address="0.0.0.0")
             with httpx.Client(
                 follow_redirects=False,
                 timeout=min(timeout, 5.0),
                 headers={"User-Agent": "QuantumShield-PassiveAudit/1.0"},
+                transport=script_transport,
             ) as script_client:
                 for idx, s_url in enumerate(inspector.same_origin_script_urls, start=1):
                     try:

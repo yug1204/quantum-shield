@@ -314,19 +314,19 @@ class CryptoDetector:
     def scan_parsed_files(self, parsed_files: Iterable[Mapping[str, object]]) -> list[Finding]:
         """AST & call-graph semantic detector using Phase 2 resolved calls and literal args."""
         ast_patterns: tuple[tuple[str, re.Pattern[str], str, str, str, str, str, str], ...] = (
-            ("QS001", re.compile(r"rsa|rsakey|genrsa", re.I), "quantum_vulnerable",
+            ("QS001", re.compile(r"(?<![A-Za-z])(?:rsa|rsakey|rsapublickey|rsaprivatekey|genrsa)(?![A-Za-z])", re.I), "quantum_vulnerable",
              "AST-resolved RSA cryptographic call", "RSA", "high",
              "AST call resolution detected an RSA key/signing/encryption API call.",
              "ML-KEM (FIPS 203) for key establishment or ML-DSA (FIPS 204) for signatures."),
-            ("QS002", re.compile(r"ecdsa|ec_key|secp\d+|prime256", re.I), "quantum_vulnerable",
+            ("QS002", re.compile(r"(?:ecdsa|(?<![A-Za-z])ec_key(?![A-Za-z])|ellipticcurve|secp\d+[a-z0-9]*|prime256v1)", re.I), "quantum_vulnerable",
              "AST-resolved ECC/ECDSA cryptographic call", "ECDSA / ECC", "high",
              "AST call resolution detected an elliptic-curve signature or key generation call.",
              "ML-DSA (FIPS 204) or SLH-DSA (FIPS 205)."),
-            ("QS003", re.compile(r"ecdh|keyagreement", re.I), "quantum_vulnerable",
+            ("QS003", re.compile(r"(?:ecdh|(?<![A-Za-z])keyagreement(?![A-Za-z]))", re.I), "quantum_vulnerable",
              "AST-resolved ECDH key agreement call", "ECDH", "high",
              "AST call resolution detected an ECDH key-agreement API call.",
              "ML-KEM (FIPS 203) for post-quantum key encapsulation."),
-            ("QS005", re.compile(r"md5|sha-?1\b", re.I), "weak_cryptography",
+            ("QS005", re.compile(r"(?<![A-Za-z])(?:md5|sha-?1)(?![A-Za-z0-9])", re.I), "weak_cryptography",
              "AST-resolved MD5 / SHA-1 call", "MD5 / SHA-1", "medium",
              "AST call resolution detected deprecated MD5 or SHA-1 digest usage.",
              "Migrate to SHA-256 / SHA-3 (FIPS 202) for collision-resistant security."),
@@ -363,7 +363,7 @@ class CryptoDetector:
                             suggested_pqc=pqc,
                         ))
                 # Detect weak RSA/DH/DSA key sizes passed as integer literals (e.g., RSA.generate(1024))
-                if re.search(r"rsa|dh|dsa", resolved, re.I):
+                if re.search(r"(?<![A-Za-z])(?:rsa|dh|dsa)(?![A-Za-z])", resolved, re.I):
                     for a in args:
                         if isinstance(a, int) and 128 <= a <= 1024:
                             findings.append(_make_finding(

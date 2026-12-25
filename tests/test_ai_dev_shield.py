@@ -290,3 +290,35 @@ def test_friendly_git_error_and_refactor_regex_safety():
     new_regex, _, _, _ = _transform_line(regex_line, "QS007", "AES-ECB", "refactor_engine.py")
     assert 'r\'"AES/ECB/[^"]+"\'' in new_regex
 
+
+def test_ast_detector_ignores_non_crypto_substrings_like_conversation():
+    from backend.app.ai.detector import CryptoDetector
+
+    parsed = [
+        {
+            "path": "bot/telegram_bot.py",
+            "module_calls": [
+                {"name": "get", "resolved": "os.environ.get", "args": ["MAX_CONVERSATION_AGE_MINUTES", 180], "line": 39},
+                {"name": "get_conversation_stats", "resolved": "self.openai.get_conversation_stats", "args": [None], "line": 107},
+                {"name": "set_width", "resolved": "ui.set_width", "args": [512], "line": 120},
+            ],
+            "functions": [
+                {
+                    "name": "real_crypto",
+                    "calls": [
+                        {"name": "generate", "resolved": "Crypto.PublicKey.RSA.generate", "args": [1024], "line": 200},
+                    ],
+                }
+            ],
+        }
+    ]
+    findings = CryptoDetector().scan_parsed_files(parsed)
+    lines = {f.line_number for f in findings}
+    assert 39 not in lines
+    assert 107 not in lines
+    assert 120 not in lines
+    assert 200 in lines
+    rule_ids = {f.rule_id for f in findings}
+    assert {"QS001", "QS010"}.issubset(rule_ids)
+
+

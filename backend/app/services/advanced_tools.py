@@ -15,6 +15,14 @@ from .certificates import describe_key, QUANTUM_VULNERABLE_ALGORITHMS
 _HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
 
 
+def _connect_prefer_ipv4(host: str, port: int, timeout: float) -> socket.socket:
+    """Connect preferring IPv4 via socket.create_connection so dual-stack hosts work on IPv4-only containers."""
+    try:
+        return socket.create_connection((host, port), timeout=timeout, source_address=("0.0.0.0", 0))
+    except OSError:
+        return socket.create_connection((host, port), timeout=timeout)
+
+
 def scan_live_tls(host: str, port: int = 443, timeout: float = 6.0) -> dict:
     """Connect to host:port over TLS and evaluate PQC readiness of protocol, cipher, and cert."""
     clean_host = host.strip().lower().removeprefix("https://").removeprefix("http://").split("/")[0]
@@ -30,7 +38,7 @@ def scan_live_tls(host: str, port: int = 443, timeout: float = 6.0) -> dict:
         raise ValueError(f"Invalid port: {port}")
 
     ctx = ssl.create_default_context()
-    with socket.create_connection((clean_host, port), timeout=timeout) as sock:
+    with _connect_prefer_ipv4(clean_host, port, timeout=timeout) as sock:
         with ctx.wrap_socket(sock, server_hostname=clean_host) as tls_sock:
             tls_version = tls_sock.version() or "unknown"
             cipher_name, cipher_proto, cipher_bits = tls_sock.cipher() or ("unknown", "unknown", 0)
