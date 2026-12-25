@@ -26,6 +26,7 @@ import httpx
 from ..ai.detector import CryptoDetector, SourceFile
 from ..risk.risk_engine import compute_project_risk
 from .advanced_tools import scan_live_tls
+from .ai_dev_shield import get_plain_english
 
 MAX_REDIRECTS = 5
 MAX_HTML_BYTES = 1_000_000
@@ -303,6 +304,7 @@ def _make_web_finding(
         "recommendation": recommendation,
         "suggested_pqc": suggested_pqc,
         "fingerprint": sha256(fp_material).hexdigest(),
+        "plain_english": get_plain_english(rule_id, title, recommendation),
     }
 
 

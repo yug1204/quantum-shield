@@ -13,6 +13,7 @@ from ..db import get_db
 from ..models import Project
 from ..models_vulnerability import Vulnerability
 from ..risk.risk_engine import calculate_risk, get_risk_tier
+from ..services.ai_dev_shield import get_plain_english
 from .parse import persist_parse_graph
 from .risk import evaluate_and_record_risk
 
@@ -212,6 +213,11 @@ def analyze_project(
                     "source": finding_sources.get(finding.fingerprint, "rule"),
                     "risk_score": risk["risk_score"],
                     "risk_tier": risk["risk_tier"],
+                    "plain_english": get_plain_english(
+                        finding.rule_id,
+                        finding.title,
+                        finding.recommendation,
+                    ),
                 }
             )
 

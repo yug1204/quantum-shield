@@ -11,6 +11,7 @@ import {
   Activity,
   ArrowUpRight,
   Bell,
+  Bot,
   FileCode2,
   FolderGit2,
   GitBranch,
@@ -37,6 +38,7 @@ import {
   SettingsPage,
 } from './components/WorkspacePages'
 import { AdvancedToolsPage } from './components/AdvancedToolsPage'
+import { AiDevShieldPage } from './components/AiDevShieldPage'
 import { WebsiteScannerPage } from './components/WebsiteScannerPage'
 import './App.css'
 
@@ -44,6 +46,7 @@ const navigation = [
   { label: 'Dashboard', icon: LayoutDashboard },
   { label: 'Repositories', icon: FolderGit2 },
   { label: 'Website Scanner', icon: Globe },
+  { label: 'AI Dev Shield', icon: Bot },
   { label: 'Security Scan', icon: ScanSearch },
   { label: 'Call Graph', icon: GitBranch },
   { label: 'PQC Migration', icon: ShieldCheck },
@@ -63,6 +66,7 @@ const PAGE_SLUGS = {
   Dashboard: 'dashboard',
   Repositories: 'repositories',
   'Website Scanner': 'website-scanner',
+  'AI Dev Shield': 'ai-dev-shield',
   'Security Scan': 'security-scan',
   'Call Graph': 'call-graph',
   'PQC Migration': 'pqc-migration',
@@ -336,6 +340,13 @@ function App() {
             />
           ) : activePage === 'Website Scanner' ? (
             <WebsiteScannerPage onWorkspaceUpdated={fetchDashboardData} />
+          ) : activePage === 'AI Dev Shield' ? (
+            <AiDevShieldPage
+              projects={projects}
+              selectedProjectId={selectedProjectId}
+              setSelectedProjectId={setSelectedProjectId}
+              onWorkspaceUpdated={fetchDashboardData}
+            />
           ) : activePage === 'Security Scan' ? (
             <SecurityScanPage
               projects={projects}
@@ -399,6 +410,13 @@ function Dashboard({
         <div className="action-bar">
           <button
             className="secondary-button"
+            onClick={() => setActivePage('AI Dev Shield')}
+          >
+            <Bot size={16} />
+            AI Dev Shield
+          </button>
+          <button
+            className="secondary-button"
             onClick={() => setActivePage('Website Scanner')}
           >
             <Globe size={16} />
@@ -438,6 +456,7 @@ function Dashboard({
             <span className="hero-pill">ML-DSA (FIPS 204)</span>
             <span className="hero-pill">CycloneDX 1.6 CBOM</span>
             <span className="hero-pill">Passive Web Audit</span>
+            <span className="hero-pill">AI Dev Shield</span>
           </div>
         </div>
       </section>
@@ -606,6 +625,13 @@ function Dashboard({
         </div>
 
         <div className="activity-list">
+          <ModuleRow
+            icon={Bot}
+            title="AI Dev Shield (6-Tool Guardrail Suite for AI Web Builders)"
+            description="Catch VITE_/NEXT_PUBLIC_ secret leaks, vibe-coded JWT/CORS bugs, missing Supabase RLS, and slopsquatting packages with 1-click AI repair prompts"
+            onClick={() => setActivePage('AI Dev Shield')}
+          />
+
           <ModuleRow
             icon={ScanSearch}
             title="Hybrid AST & Rule Cryptographic Detection"

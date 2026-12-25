@@ -21,12 +21,15 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Terminal,
   UserPlus,
   Wrench,
 } from 'lucide-react'
 import api from '../services/api'
+import { fetchAndCopyAiFixPrompt } from '../services/aiPrompt'
 import pqcMigrationGraphic from '../assets/qs-pqc-migration.svg'
+import { PlainEnglishCoachBox } from './AiDevShieldPage'
 
 const chartTooltipStyle = {
   background: 'rgba(8, 14, 28, 0.96)',
@@ -98,6 +101,8 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
   const [certs, setCerts] = useState([])
   const [deps, setDeps] = useState([])
   const [jobInfo, setJobInfo] = useState(null)
+  const [beginnerMode, setBeginnerMode] = useState(false)
+  const [copiedPromptId, setCopiedPromptId] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -295,12 +300,40 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
       )}
 
       <section className="panel">
-        <div className="panel-header">
+        <div className="panel-header" style={{ flexWrap: 'wrap' }}>
           <div>
             <h2 className="panel-title">Detected Cryptographic Vulnerabilities</h2>
             <p className="panel-subtitle">Rule-based + AST call-graph findings with NIST PQC targets</p>
           </div>
-          {analysis && <span className="tag tag-cyan">{analysis.findings.length} FINDINGS</span>}
+          <div className="action-bar">
+            <label className="qs-checkbox-label">
+              <input
+                type="checkbox"
+                checked={beginnerMode}
+                onChange={(e) => setBeginnerMode(e.target.checked)}
+              />
+              Beginner Plain-English
+            </label>
+            {analysis?.findings?.length > 0 && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={async () => {
+                  const selected = projects.find((p) => p.id === selectedProjectId)
+                  await fetchAndCopyAiFixPrompt({
+                    projectName: selected?.name || `Project #${selectedProjectId}`,
+                    findings: analysis.findings,
+                  })
+                  setCopiedPromptId('all')
+                  setTimeout(() => setCopiedPromptId(''), 2000)
+                }}
+              >
+                <Sparkles size={13} />
+                {copiedPromptId === 'all' ? 'Copied AI Prompt!' : 'Copy All as AI Fix Prompt'}
+              </button>
+            )}
+            {analysis && <span className="tag tag-cyan">{analysis.findings.length} FINDINGS</span>}
+          </div>
         </div>
         {!analysis ? (
           <div className="empty-state">Select a project and click &ldquo;Run Analyze&rdquo; to inspect vulnerabilities.</div>
@@ -309,21 +342,41 @@ export function SecurityScanPage({ projects, selectedProjectId, setSelectedProje
         ) : (
           <div className="activity-list">
             {analysis.findings.map((f) => (
-              <div className="activity-row" key={f.fingerprint} style={{ alignItems: 'flex-start' }}>
+              <div className="activity-row" key={f.fingerprint} style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <div className="activity-main">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
                     <span className={`tag ${severityTagClass(f.severity)}`}>{f.severity.toUpperCase()}</span>
                     <strong>{f.rule_id} · {f.title}</strong>
+                    <span className="tag tag-purple">{f.algorithm}</span>
                   </div>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
                     {f.file_path}:{f.line_number} · detector: {f.source || 'rule'}
                   </span>
                   <code className="evidence-chip">{f.evidence}</code>
-                  <span style={{ marginTop: 6, color: 'var(--green)' }}>
-                    Suggested PQC: {f.suggested_pqc}
-                  </span>
+                  {beginnerMode && f.plain_english ? (
+                    <PlainEnglishCoachBox plainEnglish={f.plain_english} />
+                  ) : (
+                    <span style={{ marginTop: 6, color: 'var(--green)' }}>
+                      Suggested PQC: {f.suggested_pqc}
+                    </span>
+                  )}
                 </div>
-                <span className="tag tag-purple">{f.algorithm}</span>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={async () => {
+                    const selected = projects.find((p) => p.id === selectedProjectId)
+                    await fetchAndCopyAiFixPrompt({
+                      projectName: selected?.name || `Project #${selectedProjectId}`,
+                      findings: [f],
+                    })
+                    setCopiedPromptId(f.fingerprint)
+                    setTimeout(() => setCopiedPromptId(''), 2000)
+                  }}
+                >
+                  <Sparkles size={13} />
+                  {copiedPromptId === f.fingerprint ? 'Copied Prompt!' : 'Copy AI Fix Prompt'}
+                </button>
               </div>
             ))}
           </div>

@@ -28,7 +28,7 @@ CONFIG_EXTENSIONS: dict[str, str] = {
     ".key": "key", ".pub": "key",
     ".yaml": "config", ".yml": "config", ".json": "config", ".toml": "config",
     ".properties": "config", ".conf": "config", ".cfg": "config", ".ini": "config",
-    ".xml": "config", ".env": "config",
+    ".xml": "config", ".env": "config", ".sql": "config", ".rules": "config",
 }
 
 MANIFEST_NAMES = frozenset({
@@ -82,6 +82,9 @@ class ScannedFile:
 
 def classify(path: Path) -> tuple[str, str] | None:
     """Return (language, kind) or None if the file should be ignored."""
+    name = path.name.lower()
+    if name == ".env" or name.startswith(".env."):
+        return "env", "config"
     ext = path.suffix.lower()
     if ext in SOURCE_EXTENSIONS:
         return SOURCE_EXTENSIONS[ext], "source"

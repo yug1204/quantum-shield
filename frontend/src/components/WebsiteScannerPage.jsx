@@ -8,9 +8,12 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Wrench,
 } from 'lucide-react'
 import api from '../services/api'
+import { fetchAndCopyAiFixPrompt } from '../services/aiPrompt'
+import { PlainEnglishCoachBox } from './AiDevShieldPage'
 
 function severityTagClass(sev) {
   const s = (sev || '').toLowerCase()
@@ -36,6 +39,7 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
   const [error, setError] = useState('')
   const [activeTab, setActiveTab] = useState('findings')
   const [snippetKind, setSnippetKind] = useState('nginx')
+  const [beginnerMode, setBeginnerMode] = useState(false)
   const [copiedKey, setCopiedKey] = useState('')
   const [recentScans, setRecentScans] = useState([])
 
@@ -279,6 +283,31 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
                 </p>
               </div>
               <div className="action-bar">
+                <label className="qs-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={beginnerMode}
+                    onChange={(e) => setBeginnerMode(e.target.checked)}
+                  />
+                  Beginner Plain-English
+                </label>
+                {result.findings?.length > 0 && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={async () => {
+                      await fetchAndCopyAiFixPrompt({
+                        projectName: result.final_url || result.host || 'My Website',
+                        findings: result.findings,
+                      })
+                      setCopiedKey('ai-all')
+                      setTimeout(() => setCopiedKey(''), 2000)
+                    }}
+                  >
+                    <Sparkles size={14} />
+                    {copiedKey === 'ai-all' ? 'Copied AI Prompt!' : 'Copy AI Fix Prompt'}
+                  </button>
+                )}
                 {result.project_id && (
                   <>
                     <button type="button" className="secondary-button" onClick={() => downloadPdf(result.project_id)}>
@@ -318,21 +347,42 @@ export function WebsiteScannerPage({ onWorkspaceUpdated }) {
               ) : (
                 <div className="activity-list">
                   {result.findings.map((f) => (
-                    <div className="activity-row" key={f.fingerprint} style={{ alignItems: 'flex-start' }}>
+                    <div className="activity-row" key={f.fingerprint} style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
                       <div className="activity-main">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
                           <span className={`tag ${severityTagClass(f.severity)}`}>{f.severity.toUpperCase()}</span>
                           <strong>{f.rule_id} · {f.title}</strong>
+                          <span className="tag tag-purple">{f.algorithm}</span>
                         </div>
                         <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
                           {f.category} · {f.file_path}{f.line_number > 1 ? `:${f.line_number}` : ''}
                         </span>
                         <code className="evidence-chip">{f.evidence}</code>
-                        <span style={{ marginTop: 6 }}>{f.explanation}</span>
-                        <span style={{ marginTop: 4, color: 'var(--green)' }}>Fix: {f.recommendation}</span>
-                        <span style={{ marginTop: 2 }}>PQC Guidance: {f.suggested_pqc}</span>
+                        {beginnerMode && f.plain_english ? (
+                          <PlainEnglishCoachBox plainEnglish={f.plain_english} />
+                        ) : (
+                          <>
+                            <span style={{ marginTop: 6 }}>{f.explanation}</span>
+                            <span style={{ marginTop: 4, color: 'var(--green)' }}>Fix: {f.recommendation}</span>
+                            <span style={{ marginTop: 2 }}>PQC Guidance: {f.suggested_pqc}</span>
+                          </>
+                        )}
                       </div>
-                      <span className="tag tag-purple">{f.algorithm}</span>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={async () => {
+                          await fetchAndCopyAiFixPrompt({
+                            projectName: result.final_url || result.host || 'My Website',
+                            findings: [f],
+                          })
+                          setCopiedKey(f.fingerprint)
+                          setTimeout(() => setCopiedKey(''), 2000)
+                        }}
+                      >
+                        <Sparkles size={13} />
+                        {copiedKey === f.fingerprint ? 'Copied Prompt!' : 'Copy AI Fix Prompt'}
+                      </button>
                     </div>
                   ))}
                 </div>

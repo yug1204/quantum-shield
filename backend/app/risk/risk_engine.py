@@ -60,6 +60,22 @@ _QUANTUM_IMPACT_BY_RULE: dict[str, float] = {
     "WEB030": 45.0,   # Mixed content
     "WEB031": 30.0,   # Missing SRI
     "WEB032": 45.0,   # Insecure HTTP form
+    # AI Web Dev Shield rules
+    "AIDEV001": 65.0,
+    "AIDEV002": 65.0,
+    "AIDEV003": 55.0,
+    "AIDEV010": 80.0,
+    "AIDEV011": 75.0,
+    "AIDEV012": 70.0,
+    "AIDEV013": 45.0,
+    "AIDEV014": 35.0,
+    "AIDEV015": 45.0,
+    "AIDEV020": 75.0,
+    "AIDEV021": 70.0,
+    "AIDEV022": 75.0,
+    "AIDEV023": 80.0,
+    "AIDEV030": 55.0,
+    "AIDEV031": 60.0,
 }
 
 _MIGRATION_COST_BY_RULE: dict[str, float] = {
@@ -95,6 +111,22 @@ _MIGRATION_COST_BY_RULE: dict[str, float] = {
     "WEB030": 25.0,
     "WEB031": 20.0,
     "WEB032": 20.0,
+    # AI Web Dev Shield rules
+    "AIDEV001": 25.0,
+    "AIDEV002": 20.0,
+    "AIDEV003": 15.0,
+    "AIDEV010": 25.0,
+    "AIDEV011": 15.0,
+    "AIDEV012": 30.0,
+    "AIDEV013": 15.0,
+    "AIDEV014": 35.0,
+    "AIDEV015": 35.0,
+    "AIDEV020": 20.0,
+    "AIDEV021": 25.0,
+    "AIDEV022": 25.0,
+    "AIDEV023": 20.0,
+    "AIDEV030": 35.0,
+    "AIDEV031": 20.0,
 }
 
 

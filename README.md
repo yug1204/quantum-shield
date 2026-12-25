@@ -55,6 +55,9 @@ See [DEPLOY.md](DEPLOY.md) for step-by-step instructions to deploy the frontend 
 | `POST` | `/github`, `/upload`, `/local` | Ingest repository, inspect certs & dependencies |
 | `POST` | `/website/scan` | Passive defensive website vulnerability & PQC scan (TLS/PQC, headers, cookies, mixed content, SRI, inline/same-origin JS crypto) |
 | `GET` | `/website/scans` | List saved website scans and scores |
+| `POST` | `/projects/{id}/ai-shield` | Run all 6 AI Web Dev Shield tools on a saved repo/website project and persist findings |
+| `POST` | `/ai-shield/quick-scan` | Instant browser paste-and-scan across `.env`, auth/API code, Supabase/Firebase rules, and manifests |
+| `POST` | `/ai-shield/fix-prompt` | Generate a structured 1-click "Fix-With-AI" repair prompt for Cursor, Claude, ChatGPT, Bolt, or Antigravity |
 | `GET` | `/projects`, `/projects/{id}`, `/projects/{id}/files`, `/projects/{id}/certificates`, `/projects/{id}/dependencies` | Query ingested metadata |
 | `POST` | `/projects/{id}/parse` | Parse ASTs (Python, Java, C, C++, JS, TS), CFG/DFG, and persist Call Graph |
 | `GET` | `/projects/{id}/graph?format=json\|cypher` | Query Graph DB or export Neo4j Cypher |
